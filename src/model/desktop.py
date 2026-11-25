@@ -71,9 +71,9 @@ def term_values(t):
             "highlight-foreground-color": q(t["highlight_foreground"]), "bold-color-same-as-fg": "true"}
 
 
-paths.SNAP_ICONSHOT_KEYS = [(IFACE, "gtk-theme"), (IFACE, "icon-theme"), (IFACE, "color-scheme"), (USERTHEME, "name")] + \
+SNAPSHOT_KEYS = [(IFACE, "gtk-theme"), (IFACE, "icon-theme"), (IFACE, "color-scheme"), (USERTHEME, "name")] + \
                 [(DOCK, k) for k in dock("", 0, "", "")]
-paths.SNAP_ICONSHOT_KEYS.append((XSET, "enabled-gtk-modules"))
+SNAPSHOT_KEYS.append((XSET, "enabled-gtk-modules"))
 HINT_KEYS = ["active-window-hint", "active-window-hint-color", "active-window-hint-border-size",
              "active-window-hint-inner-border-size"]
 
@@ -98,14 +98,14 @@ def snapshot():
         if "hint" not in st:                      # added later: record the originals once
             st["hint"] = {k: gget(TILING, k) for k in HINT_KEYS}
             changed = True
-        for sc, k in paths.SNAP_ICONSHOT_KEYS:
+        for sc, k in SNAPSHOT_KEYS:
             if f"{sc}|{k}" not in st:
                 st[f"{sc}|{k}"] = gget(sc, k)
                 changed = True
         if changed:
             json.dump(st, open(paths.ORIGINAL_SETTINGS, "w"), indent=1)
         return
-    st = {f"{s}|{k}": gget(s, k) for s, k in paths.SNAP_ICONSHOT_KEYS}
+    st = {f"{s}|{k}": gget(s, k) for s, k in SNAPSHOT_KEYS}
     st["user-theme-enabled"] = ut_enabled()
     st["hint"] = {k: gget(TILING, k) for k in HINT_KEYS}
     with open(paths.ORIGINAL_SETTINGS, "w") as fh:
@@ -166,6 +166,14 @@ def remove_gtk_themes():
 
 
 def write_gtk3_live(text):
+    """Every open GTK3 app reloads this file when it changes, so it is only written when its text
+    changes: a reload with nothing new still restyles every widget, and one such reload during a quick
+    double apply crashed an open image viewer inside GTK."""
+    try:
+        if open(GTK3_LIVE).read() == text:
+            return
+    except OSError:
+        pass
     os.makedirs(os.path.dirname(GTK3_LIVE), exist_ok=True)
     tmp = GTK3_LIVE + ".tmp"
     with open(tmp, "w") as fh:
@@ -183,9 +191,12 @@ def enable_gtk3_module():
     with open(GTK3_ENV, "w") as fh:
         fh.write("# animated-wallpaper: live theme colours for GTK3 apps (removed by: animated-wallpaper theme default)\n"
                  f"GTK3_MODULES=${{GTK3_MODULES:+$GTK3_MODULES:}}{GTK3_MODULE}\n")
+    # one copy only: an earlier install (another folder) left its own path, and an app that loads two
+    # copies reloads the colours twice on every change
     cur = re.findall(r"'([^']*)'", gget(XSET, "enabled-gtk-modules"))
-    if GTK3_MODULE not in cur:
-        gset(XSET, "enabled-gtk-modules", "[" + ", ".join(f"'{m}'" for m in cur + [GTK3_MODULE]) + "]")
+    want = [m for m in cur if os.path.basename(m) != os.path.basename(GTK3_MODULE)] + [GTK3_MODULE]
+    if want != cur:
+        gset(XSET, "enabled-gtk-modules", "[" + ", ".join(f"'{m}'" for m in want) + "]")
 
 
 def install_css(rec):
@@ -323,7 +334,7 @@ class Desktop:
             print("nothing to restore (no theme was applied yet)")
             return
         st = json.load(open(paths.ORIGINAL_SETTINGS))
-        for s, k in paths.SNAP_ICONSHOT_KEYS:
+        for s, k in SNAPSHOT_KEYS:
             v = st.get(f"{s}|{k}")
             if v:
                 gset(s, k, v)
