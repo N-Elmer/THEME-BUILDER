@@ -1,0 +1,54 @@
+@startuml
+title Animated Wallpaper: core library and Settings app
+
+package "src.model (core library)" {
+  class Theme { id; name; accent; scheme; pack_dir; video\n+load(pack_dir)\n+public() }
+  class ThemeLibrary { +themes()\n+get(id)\n+accent_owners() }
+  class Pack { dir\n+validate()\n+install()\n+new()\n+remove(id) }
+  class Build { dir\n+state()\n+create()\n+resume()\n+rename()\n+delete() }
+  class Desktop { +apply(theme)\n+restore()\n+check()\n+current() }
+  class Wallpaper { +scenes()\n+current()\n+switch(id) }
+  class PlayerControl { +status()\n+set_video()\n+watch_pause()\n+user_pause() }
+  class Settings { +load()\n+save() }
+  class RenderEnvironment { +ready()\n+setup() }
+}
+package "src.service" {
+  class Player <<GTK application>>
+  class Watcher
+}
+package "src.controller" {
+  class AppController
+  class SettingsController
+  class BuilderController
+  class SpecController
+}
+package "src.view" {
+  class MainWindow
+  class SettingsPage
+  class BuilderPage
+  class SpecPage
+}
+
+ThemeLibrary o-- Theme
+Pack ..> Theme
+Pack ..> Desktop
+Pack ..> Wallpaper
+Build ..> ThemeLibrary
+Wallpaper ..> PlayerControl
+Wallpaper ..> Desktop
+PlayerControl ..> Player : commands
+Watcher ..> PlayerControl
+AppController *-- SettingsController
+AppController *-- BuilderController
+AppController *-- SpecController
+AppController *-- MainWindow
+SettingsController --> SettingsPage : shows state
+SettingsPage --> SettingsController : clicks
+BuilderController --> BuilderPage
+BuilderPage --> BuilderController
+SpecController --> SpecPage
+SettingsController ..> Wallpaper
+SettingsController ..> PlayerControl
+BuilderController ..> Build
+BuilderController ..> ThemeLibrary
+@enduml

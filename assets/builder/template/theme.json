@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "@ID@",
+  "name": "@NAME@",
+  "description": "",
+  "scheme": "dark",
+  "accent": "@ACCENT@",
+  "wallpaper": {
+    "video": "wallpaper.mp4",
+    "render": "render/render.py"
+  },
+  "shell": {
+    "css": "shell/shell.css"
+  },
+  "gtk3_css": "gtk/gtk3.css",
+  "gtk4_colors": {
+    "accent_color": "#5ee6d2",
+    "accent_bg_color": "#2f9a8b",
+    "accent_fg_color": "#ffffff",
+    "window_bg_color": "#061513",
+    "window_fg_color": "#d6f5ef",
+    "view_bg_color": "#041110",
+    "view_fg_color": "#d6f5ef",
+    "headerbar_bg_color": "#0b1f1c",
+    "headerbar_fg_color": "#f0fffb",
+    "headerbar_border_color": "#5ee6d2",
+    "headerbar_backdrop_color": "#08191a",
+    "headerbar_shade_color": "rgba(0, 0, 0, 0.45)",
+    "sidebar_bg_color": "#081a17",
+    "sidebar_fg_color": "#cfeee8",
+    "sidebar_backdrop_color": "#071714",
+    "sidebar_shade_color": "rgba(0, 0, 0, 0.35)",
+    "secondary_sidebar_bg_color": "#071714",
+    "secondary_sidebar_fg_color": "#cfeee8",
+    "card_bg_color": "rgba(255, 255, 255, 0.05)",
+    "card_fg_color": "#d6f5ef",
+    "card_shade_color": "rgba(0, 0, 0, 0.40)",
+    "dialog_bg_color": "#0b1f1c",
+    "dialog_fg_color": "#d6f5ef",
+    "popover_bg_color": "#0b1f1c",
+    "popover_fg_color": "#d6f5ef",
+    "popover_shade_color": "rgba(0, 0, 0, 0.40)",
+    "thumbnail_bg_color": "#0b1f1c",
+    "thumbnail_fg_color": "#d6f5ef",
+    "shade_color": "rgba(0, 0, 0, 0.42)",
+    "line": "#5ee6d2"
+  },
+  "dock": {
+    "background": "#03120f",
+    "opacity": 0.62,
+    "indicator": "#5ee6d2",
+    "indicator_border": "#2f9a8b"
+  },
+  "terminal": {
+    "background": "#061513",
+    "foreground": "#d6f5ef",
+    "palette": [
+      "#0b1a18",
+      "#e5636b",
+      "#3fc1ab",
+      "#d9c27a",
+      "#3aa6c4",
+      "#8f9ff0",
+      "#4fd6c4",
+      "#c9dcd8",
+      "#4c6b66",
+      "#ff8a8f",
+      "#5ee6d2",
+      "#f2dc94",
+      "#7ad4f0",
+      "#b7c2ff",
+      "#9af7ea",
+      "#f0fffb"
+    ],
+    "cursor_background": "#5ee6d2",
+    "cursor_foreground": "#02110f",
+    "highlight_background": "#2f9a8b",
+    "highlight_foreground": "#f0fffb"
+  },
+  "icons": {
+    "style": "icons/style.py"
+  }
+}

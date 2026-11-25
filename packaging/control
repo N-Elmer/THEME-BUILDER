@@ -1,0 +1,27 @@
+Package: animated-wallpaper
+Version: @VERSION@
+Section: gnome
+Priority: optional
+Architecture: amd64
+Maintainer: TERRA-X <https://terraexploration.space>
+Homepage: https://terraexploration.space
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.10), python3-venv, python3-gi, python3-gi-cairo, python3-pil,
+ gir1.2-gtk-3.0, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-gdkpixbuf-2.0,
+ gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0,
+ gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, gstreamer1.0-gl,
+ ffmpeg, gnome-shell (>= 45), gnome-shell-extensions, gnome-terminal,
+ yaru-theme-gnome-shell, yaru-theme-icon, yaru-theme-gtk,
+ libglib2.0-bin, dconf-cli, x11-utils, x11-xserver-utils, xdg-utils, gtk-update-icon-cache
+Recommends: gstreamer1.0-libav
+Description: Animated wallpapers with matching GNOME desktop themes, and a builder for new ones
+ Plays a looping video as the desktop background and applies a matching look to the top bar,
+ menus, dock, app windows, terminal and every app and folder icon.  The Theme Builder turns a
+ picture and a short description into a new theme with the help of an AI command line assistant
+ (Claude Code or Codex) that you have installed and signed in to.
+ .
+ No themes are included: each user builds theirs from their own pictures.
+ Built for Ubuntu 24.04 with GNOME 46 on X11.  The program is installed in /opt/animated-wallpaper
+ and each user's themes and settings are kept in ~/AnimatedWallpaper.
+ .
+ A TERRA-X project, MIT License.

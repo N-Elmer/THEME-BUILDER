@@ -1,0 +1,26 @@
+TODO
+
+Platform support (the app is built and tested for exactly this setup today)
+- [ ] Wayland sessions. The player puts a window on the X11 desktop layer and the pause watcher reads
+      the X11 window stack; neither exists on Wayland. Needs a different way to draw behind windows
+      (a GNOME Shell extension that hosts the video) and to find covered desktops.
+- [ ] GNOME versions other than 46 (the two shell extensions declare 45 and 46; the shell CSS
+      selectors follow GNOME 46).
+- [ ] Ubuntu releases other than 24.04, and other distributions. The themes rely on Ubuntu's Yaru
+      accents (libadwaita reloads its colours when the accent changes) and on Ubuntu Dock.
+- [ ] GPUs other than Intel. Decoding uses VA-API with a zero-copy path; AMD should work but is
+      untested, NVIDIA falls back to software decoding. Renderers read the GPU from GL_DEVICE.
+- [ ] More than one monitor: the player opens one window per monitor, never tested with two.
+- [ ] Screens of different sizes: a theme's video is rendered at one size and is stretched on others.
+
+Before publishing
+- [ ] Keep wallpaper videos out of normal git history (Git LFS) if example themes are ever added.
+
+Packaging
+- [ ] The drawing libraries are downloaded on first run (skia-python and moderngl are not packaged
+      by Ubuntu). Bundle wheels in the package for an offline install.
+- [ ] The package is built for amd64 only (one small compiled module).
+
+Verification still owed
+- [ ] A real log-out, log-in and reboot with the app installed from the package.
+- [ ] Lock and unlock while the wallpaper plays.

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# The app's data folder while it runs from this checkout: installed themes, videos, builds,
+# settings, logs and the drawing environment (animated-wallpaper setup)
+/data/
+
+# Built packages (packaging/build_deb.sh)
+/dist/
+/packaging/build/
+
+# Live command output (tail -f logs/<name>.log)
+/logs/
+
+# Compiled GTK3 module (assets/gtk3-module/build.sh)
+*.so
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/

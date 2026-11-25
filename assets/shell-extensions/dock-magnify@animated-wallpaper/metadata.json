@@ -1,0 +1,7 @@
+{
+  "uuid": "dock-magnify@animated-wallpaper",
+  "name": "Dock Magnify",
+  "description": "Icons on the Ubuntu Dock swell smoothly as the pointer approaches (macOS-style), part of the animated-wallpaper desktop themes.",
+  "shell-version": ["45", "46"],
+  "version": 8
+}

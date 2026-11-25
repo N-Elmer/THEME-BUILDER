@@ -1,0 +1,4 @@
+#!/bin/sh
+# The program folder is read-only for users, so Python cannot cache its compiled modules there later.
+set -e
+python3 -m compileall -q /opt/animated-wallpaper/app.py /opt/animated-wallpaper/src >/dev/null 2>&1 || true

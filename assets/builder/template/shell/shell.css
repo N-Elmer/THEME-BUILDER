@@ -1,0 +1,93 @@
+/* TEMPLATE: a plain teal-glass look. Keep every selector group (each one styles a part of the desktop
+   that otherwise stays stock), but replace ALL colours with this theme's palette. Pictures may be added
+   next to this file and referenced by their bare file name. */
+
+/* ── top bar ── */
+#panel { background-color: rgba(5, 18, 16, 0.86); }
+#panel .panel-button { color: #e2fff9; border-radius: 6px; transition-duration: 150ms; }
+#panel .panel-button:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.09); box-shadow: inset 0 -2px 0 0 #5ee6d2; }
+#panel .panel-button:active, #panel .panel-button:checked, #panel .panel-button:focus {
+  color: #ffffff; background-color: rgba(47, 154, 139, 0.38); box-shadow: inset 0 -2px 0 0 #a8f5ea;
+}
+#panel .clock-display { color: #ffffff; font-weight: 800; }
+
+/* ── menus, quick settings, notifications ── */
+.popup-menu-content, .quick-settings {
+  background-color: rgba(6, 21, 19, 0.96);
+  border: 1px solid rgba(94, 230, 210, 0.55);
+  border-radius: 12px;
+  box-shadow: none;   /* St draws big shadows as a hard square slab behind rounded menus */
+}
+.popup-menu-item:hover, .popup-menu-item:focus, .popup-menu-item.selected { background-color: rgba(94, 230, 210, 0.22); color: #ffffff; }
+.popup-separator-menu-item .popup-separator-menu-item-separator { background-color: rgba(94, 230, 210, 0.30); }
+.quick-toggle { background-color: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.10); }
+.quick-toggle:hover { background-color: rgba(255, 255, 255, 0.13); }
+.quick-toggle:checked { background-color: #2f9a8b; color: #ffffff; border-color: #7cf0de; }
+.quick-toggle-menu { background-color: rgba(8, 26, 23, 0.97); border: 1px solid rgba(94, 230, 210, 0.40); border-radius: 12px; }
+/* system buttons (screenshot, settings, lock, power), battery pill, toggle arrows, slider icons */
+.quick-settings .icon-button, .quick-settings .power-item, .quick-settings .button {
+  background-color: rgba(255, 255, 255, 0.07); border: 1px solid rgba(94, 230, 210, 0.40); color: #d6f5ef;
+}
+.quick-settings .icon-button:hover, .quick-settings .power-item:hover, .quick-settings .button:hover {
+  background-color: rgba(94, 230, 210, 0.22); border-color: #7cf0de; color: #ffffff;
+}
+.quick-settings .icon-button:active, .quick-settings .icon-button:checked, .quick-settings .button:active {
+  background-color: #2f9a8b; color: #ffffff; border-color: #7cf0de;
+}
+.quick-settings .icon-button.flat { background-color: transparent; border-width: 0; color: #7cf0de; }
+.quick-settings .icon-button.flat:hover { background-color: rgba(94, 230, 210, 0.18); color: #ffffff; }
+.quick-toggle-icon { color: #7cf0de; }
+.quick-toggle:checked .quick-toggle-icon { color: #ffffff; }
+.quick-toggle-arrow { background-color: rgba(94, 230, 210, 0.16); color: #d6f5ef; }
+.quick-toggle-arrow:hover { background-color: rgba(94, 230, 210, 0.28); }
+.quick-toggle-arrow:checked { background-color: #267e72; color: #ffffff; }
+.quick-toggle-arrow:checked:hover { background-color: #2b8a7d; }
+.slider { -barlevel-active-background-color: #5ee6d2; -barlevel-background-color: rgba(255, 255, 255, 0.14); -slider-handle-border-color: #5ee6d2; }
+.message, .events-button, .world-clocks-button, .weather-button {
+  background-color: rgba(255, 255, 255, 0.06); border: 1px solid rgba(94, 230, 210, 0.22); border-radius: 10px;
+}
+.message:hover, .events-button:hover, .world-clocks-button:hover, .weather-button:hover { background-color: rgba(255, 255, 255, 0.11); }
+.calendar-today { background-color: #2f9a8b; color: #ffffff; font-weight: 800; }
+.notification-banner {
+  background-color: rgba(6, 21, 19, 0.96);
+  border: 1px solid rgba(94, 230, 210, 0.45); border-radius: 12px;
+}
+
+/* ── on-screen popups, switcher, dialogs ── */
+.osd-window {
+  background-color: rgba(6, 21, 19, 0.94);
+  border: 1px solid rgba(94, 230, 210, 0.55); border-radius: 16px;
+}
+.osd-window .level { -barlevel-active-background-color: #5ee6d2; }
+.switcher-list {
+  background-color: rgba(6, 21, 19, 0.95);
+  border: 1px solid rgba(94, 230, 210, 0.50); border-radius: 16px;
+}
+.switcher-list .item-box:hover { background-color: rgba(255, 255, 255, 0.10); }
+.switcher-list .item-box:selected { background-color: rgba(47, 154, 139, 0.45); }
+.modal-dialog {
+  background-color: rgba(6, 21, 19, 0.97);
+  border: 1px solid rgba(94, 230, 210, 0.50); border-radius: 16px;
+}
+
+/* ── overview ── */
+.search-entry { background-color: rgba(5, 18, 16, 0.82); border: 1px solid rgba(94, 230, 210, 0.55); color: #ffffff; }
+.search-entry:focus { border-color: #5ee6d2; }
+.overview-tile:hover, .overview-tile:focus, .app-well-app:hover .overview-icon, .app-well-app:focus .overview-icon { background-color: rgba(255, 255, 255, 0.10); }
+
+/* ── dock ── */
+/* floating, fully rounded bar with a border all round (macOS-style structure) */
+#dashtodockContainer .dash-background { border: 1px solid rgba(94, 230, 210, 0.60); border-radius: 24px; }
+#dashtodockContainer.left #dash, #dashtodockContainer.right #dash { padding-top: 6px; padding-bottom: 6px; }
+#dashtodockContainer.left { padding-left: 8px; }
+#dashtodockContainer.right { padding-right: 8px; }
+#dashtodockContainer.bottom { padding-bottom: 8px; }
+/* dock icons: only the inner rounded highlight (like the Show Apps button), never the outer tile square */
+#dashtodockContainer .overview-tile, #dashtodockContainer .overview-tile:hover, #dashtodockContainer .overview-tile:focus,
+#dashtodockContainer .overview-tile:active, #dashtodockContainer .overview-tile:selected, #dashtodockContainer .overview-tile:checked { background-color: transparent; box-shadow: none; }
+#dashtodockContainer .app-well-app:hover .overview-icon, #dashtodockContainer .show-apps:hover .overview-icon { background-color: rgba(255, 255, 255, 0.10); }
+#dashtodockContainer .app-well-app.focused .overview-icon { background-color: rgba(47, 154, 139, 0.32); }
+
+/* ── lock screen ── */
+.unlock-dialog-clock-time { color: #ffffff; }
+.unlock-dialog-clock-date { color: #a8f5ea; }

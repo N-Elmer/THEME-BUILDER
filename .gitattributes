@@ -1,0 +1,8 @@
+# Source and documentation are stored with LF line endings on every platform.
+* text=auto eol=lf
+
+# Pictures are binary: never convert them.
+assets/icons/** -text
+*.mp4 binary
+*.png binary
+*.jpg binary

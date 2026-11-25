@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Animated Wallpaper
+GenericName=Animated wallpaper and desktop themes
+Comment=Switch animated wallpapers and desktop themes, and build new themes from a picture
+Exec=animated-wallpaper
+Icon=io.github.animatedwallpaper.ControlPanel
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;
+Keywords=wallpaper;theme;icons;animated;builder;
+StartupWMClass=io.github.animatedwallpaper.ControlPanel

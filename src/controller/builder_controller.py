@@ -1,0 +1,239 @@
+"""Theme Builder controller: the new-build form, the builds and the installed themes."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import tempfile
+
+from src import paths
+from src.controller.tasks import later
+from src.model import build as builds
+from src.model.build import ENGINES, Build
+from src.model.environment import ENVIRONMENT
+from src.model.theme import LIBRARY, installing
+
+
+class BuilderController:
+    def __init__(self, app) -> None:
+        self.app, self.window, self.tasks = app, app.window, app.tasks
+        self.view = None
+        self.engines: list[str] = []
+        self._shown = None              # what the lists were last drawn from
+
+    def attach(self, view) -> None:
+        self.view = view
+        self.refresh()
+        self.form_changed()
+
+    # ---------------------------------------------------------------- showing state
+    def refresh(self) -> None:
+        """Read themes, builds and AI engines (a few milliseconds) and redraw what changed."""
+        library = LIBRARY.themes()
+        sessions = builds.ai_sessions()
+        themes = [t.public() for t in library.values()]
+        states = [b.state(library, sessions) for b in Build.all()]
+        busy_ids = [tid for tid in library if installing(tid)]
+        self.engines = builds.engines()
+        shown = json.dumps([themes, states, busy_ids, self.engines, sorted(self.tasks.busy & {"install", "fix"})],
+                           sort_keys=True)
+        if shown == self._shown:
+            return
+        self._shown = shown
+        themes_changed = themes != self.app.themes
+        self.app.themes, self.app.builds = themes, states
+        self.view.show_engines(self.engines, ENGINES)
+        self.view.show_builds(states, self.tasks.busy, bool(self.engines), ENGINES)
+        self.view.show_themes(themes, busy_ids)
+        self.form_changed()
+        if themes_changed:
+            self.app.themes_changed()
+
+    def redraw(self) -> None:
+        self._shown = None
+        self.refresh()
+
+    def form_changed(self) -> None:
+        if self.view is None:
+            return
+        form = self.view.form()
+        missing = [what for what, have in (("a picture", form["image"]), ("a name", form["name"]),
+                                           ("a prompt", form["prompt"].strip())) if not have]
+        if not ENVIRONMENT.ready():
+            hint = "Finish the setup first (top of the window)"
+        elif not self.engines:
+            hint = "No AI assistant available"
+        elif missing:
+            hint = "Needs " + ", ".join(missing)
+        else:
+            hint = ""
+        starting = "build" in self.tasks.busy
+        self.view.show_form_state("starting…" if starting else hint, not hint and not starting)
+
+    def can_fix(self, build: dict) -> bool:
+        return bool(self.engines) and not build.get("session") and "fix" not in self.tasks.busy
+
+    # ---------------------------------------------------------------- the form
+    def picture_chosen(self, path: str) -> None:
+        error = self.view.set_picture(path)
+        if error:
+            self.window.toast(f"That file is not a picture I can read: {error}")
+            return
+        if not self.view.form()["name"]:               # a starting point for the name, from the file name
+            stem = re.sub(r"[_\-.]+", " ", os.path.splitext(os.path.basename(path))[0]).strip()
+            if stem and len(stem) <= 28 and not re.search(r"\d{4}", stem):
+                self.view.name.set_text(stem.title())
+        self.form_changed()
+
+    def _temp_file(self, prefix: str, text: str) -> str:
+        os.makedirs(paths.CACHE, exist_ok=True)
+        fd, path = tempfile.mkstemp(prefix=prefix, suffix=".md", dir=paths.CACHE)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text.strip() + "\n")
+        return path
+
+    def build(self) -> None:
+        form = self.view.form()
+        if "build" in self.tasks.busy or not form["engine"]:
+            return
+        prompt_file = self._temp_file("prompt-", form["prompt"])
+        argv = paths.command("build", "--name", form["name"], "--image", form["image"], "--prompt-file",
+                             prompt_file, "--engine", form["engine"])
+        if form["flags"]:
+            argv += ["--flags", form["flags"]]
+
+        def done(ok: bool, out: str) -> None:
+            os.remove(prompt_file)
+            lines = [line for line in (out or "").splitlines() if line.strip()]
+            if ok:
+                self.window.toast(f"Building “{form['name']}” with {ENGINES[form['engine']]}: see the terminal window")
+            else:
+                self.window.toast("Could not start the build: " + (lines[-1] if lines else "no message"))
+            self.redraw()
+
+        if self.tasks.run("build", argv, done):
+            self.form_changed()
+
+    # ---------------------------------------------------------------- builds
+    @staticmethod
+    def _name(item: dict, fallback: str) -> str:
+        return str(item.get("name") or item.get("id") or fallback)
+
+    @staticmethod
+    def _pack_dir(build: dict) -> str:
+        return os.path.join(str(build["dir"]), "pack")
+
+    def _fix_actions(self, build: dict):
+        if not self.can_fix(build):
+            return None
+        return [("Fix with AI", "Open an AI session in this build that fixes these problems, validates again "
+                 "and reinstalls", lambda: self.resume(build))]
+
+    def open_folder(self, build: dict) -> None:
+        subprocess.Popen(["xdg-open", str(build["dir"])], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def validate(self, build: dict) -> None:
+        name = self._name(build, "pack")
+
+        def done(ok: bool, out: str) -> None:
+            self.window.show_report(f"{name}: {'passes validation' if ok else 'validation found problems'}", out,
+                                    None if ok else self._fix_actions(build))
+
+        if not self.tasks.run("validate", paths.command("pack", "validate", self._pack_dir(build)), done):
+            self.window.toast("A validation is already running")
+
+    def install(self, build: dict) -> None:
+        name = self._name(build, "pack")
+
+        def done(ok: bool, out: str) -> None:
+            self.window.show_report(f"{name}: {'installed' if ok else 'could not be installed'}", out,
+                                    None if ok else self._fix_actions(build))
+            self.window.toast(f"“{name}” installed: choose it under Installed themes" if ok
+                              else f"“{name}” was not installed")
+            self.redraw()
+            self.app.refresh(full=True)
+            if ok and "applying the new version" in (out or ""):
+                later(1500, self.app.settings.check_desktop)
+
+        if not self.tasks.run("install", paths.command("pack", "install", self._pack_dir(build)), done):
+            self.window.toast("An install is already running")
+            return
+        self.redraw()                                  # grey out the Install buttons while it runs
+
+    def resume(self, build: dict, findings: str | None = None) -> None:
+        """Open an AI session in the build that finishes it, or fixes what validation (and, when given,
+        the desktop check) reports."""
+        name = self._name(build, "build")
+        if not self.engines:
+            self.window.toast("No AI assistant available")
+            return
+        engine = build.get("engine") if build.get("engine") in self.engines else \
+            (self.view.form()["engine"] or self.engines[0])
+        argv = paths.command("build", "--resume", str(build["dir"]), "--engine", engine)
+        problems = self._temp_file("check-", findings) if findings else None
+        if problems:
+            argv += ["--problems-file", problems]
+
+        def done(ok: bool, out: str) -> None:
+            if problems:
+                os.remove(problems)
+            lines = [line for line in (out or "").splitlines() if line.strip()]
+            self.window.toast(f"{ENGINES.get(engine, engine)} is working on “{name}”: see the terminal window" if ok
+                              else "Could not start the AI: " + (lines[-1] if lines else "no message"))
+            self.redraw()
+
+        if not self.tasks.run("fix", argv, done):
+            self.window.toast("An AI session is already being started")
+
+    def rename(self, build: dict) -> None:
+        old = self._name(build, "")
+
+        def renamed(new: str) -> None:
+            def done(ok: bool, out: str) -> None:
+                last = out.splitlines()[-1] if out else ""
+                self.window.toast(f"Renamed to “{new}”" if ok else f"Not renamed: {last}")
+                self.redraw()
+            if not self.tasks.run("rename", paths.command("pack", "rename-build", str(build["dir"]), new), done):
+                self.window.toast("A rename is already running")
+
+        self.window.ask_text("Rename theme", "The new name is shown under Builds and, once the theme is installed, "
+                             "under Installed themes. Nothing is rebuilt.", old, "Rename", renamed)
+
+    def delete_build(self, build: dict) -> None:
+        name = self._name(build, "build")
+        folder = os.path.basename(str(build["dir"]).rstrip("/"))
+        body = (f"The folder {folder} is deleted with everything in it: the picture copy, notes, renders and the "
+                "pack. " + ("The installed theme is a separate copy and stays installed."
+                            if build.get("state") == "installed" else "This cannot be undone."))
+
+        def go() -> None:
+            def done(ok: bool, out: str) -> None:
+                last = out.splitlines()[-1] if out else ""
+                self.window.toast(f"Build “{name}” deleted" if ok else f"Not deleted: {last}")
+                self.redraw()
+            self.tasks.run("delete-build", paths.command("pack", "delete-build", str(build["dir"])), done)
+
+        self.window.confirm(f"Delete this “{name}” build?", body, "Delete", go)
+
+    # ---------------------------------------------------------------- installed themes
+    def apply_theme(self, theme: dict) -> None:
+        if theme.get("video"):
+            self.app.settings.pick_scene(theme["id"])
+        else:
+            self.app.settings.pick_theme(theme["id"])
+
+    def remove_theme(self, theme: dict) -> None:
+        def go() -> None:
+            def done(ok: bool, out: str) -> None:
+                last = out.splitlines()[-1] if out else ""
+                self.window.toast(f"“{theme['name']}” deleted" if ok else f"Not deleted: {last}")
+                self.redraw()
+                self.app.refresh(full=True)
+            self.tasks.run("remove", paths.command("pack", "remove", theme["id"]), done)
+
+        self.window.confirm(f"Delete “{theme['name']}”?", "Its wallpaper, icons and desktop look are uninstalled. "
+                            "The build folder it came from is kept (delete that under Builds), so it can be "
+                            "installed again.", "Delete", go)

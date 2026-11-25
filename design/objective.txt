@@ -1,0 +1,29 @@
+Animated Wallpaper
+
+A desktop app that plays an animated wallpaper and gives the whole GNOME desktop a matching look,
+and that can build new themes from a picture.
+
+From the user's side:
+--> The user opens "Animated Wallpaper" and picks a theme. The wallpaper starts moving and the top
+    bar, menus, dock, app windows, terminal and every icon change to match it.
+--> The wallpaper costs little: it is decoded on the GPU, pauses when it cannot be seen, and stops
+    after a few idle minutes on battery.
+--> "Restore Ubuntu defaults" puts back exactly the settings the user had before.
+--> In the Theme Builder the user chooses a picture, types a name and a few words, and presses Build.
+    A terminal opens where an AI assistant (Claude Code or Codex, the user's own account) builds a
+    complete theme pack by following the spec sheet. The app validates the pack, installs it, and
+    can send the AI back in to fix what a check finds.
+--> The spec sheet is visible and editable in the app. It is the quality bar every build follows.
+
+Principles:
+- Everything that is specific to one theme lives in that theme's pack. The app has no code for
+  any particular theme and ships no themes: every theme comes from the user's own picture.
+- Nothing proprietary: no third-party logos, trademarks, pictures or videos in the app or in the
+  repository. Themes never put a company's or product's logo on the desktop.
+- Open source under the MIT License, credited to TERRA-X.
+- The app changes only the user's own settings and files, records the originals first, and never
+  needs administrator rights after it is installed.
+- An install is all or nothing: the desktop only ever sees a complete theme.
+- One program folder and one data folder. Nothing else is written, except where GNOME dictates
+  the place (icon sets, shell themes, extensions, the login entry).
+- Other people can build the package from this repository and install it.
