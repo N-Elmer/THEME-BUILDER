@@ -58,7 +58,8 @@ def slug(name: str) -> str:
 def ai_sessions() -> dict[str, list[int]]:
     """{working folder: [pid, ...]} for every AI CLI session of this user.
     One pass over /proc: the process name is read first, and only matches are looked at further.
-    A terminal's own shell is not counted: it stays open after the AI exits."""
+    A terminal's own shell is not counted: it stays open after the AI exits.  Neither is Codex's
+    background server (codex app-server), which outlives the session that started it."""
     uid, out = os.getuid(), {}
     for pid in os.listdir("/proc"):
         if not pid.isdigit():
@@ -72,6 +73,11 @@ def ai_sessions() -> dict[str, list[int]]:
                 if not any(os.path.basename(a.decode(errors="ignore")) in ENGINES for a in argv):
                     continue
             if os.stat(f"/proc/{pid}").st_uid != uid:
+                continue
+            argv = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+            if b"app-server" in argv:
+                # Codex's shared background server: started from whichever folder a session ran in and
+                # left running there afterwards, so it says nothing about a build being worked on
                 continue
             out.setdefault(os.path.realpath(os.readlink(f"/proc/{pid}/cwd")), []).append(int(pid))
         except OSError:

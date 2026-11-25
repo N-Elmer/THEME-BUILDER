@@ -188,6 +188,10 @@ class Pack:
         shutil.rmtree(os.path.join(paths.ICONS, rec.icons), ignore_errors=True)
         if rec.video and os.path.exists(rec.video):
             os.remove(rec.video)
+        if os.path.isdir(paths.STILLS):                # the wallpaper's still frame (model/player.py)
+            for still in os.listdir(paths.STILLS):
+                if still.rsplit("-", 1)[0] == tid:
+                    os.remove(os.path.join(paths.STILLS, still))
         A.sync_overlays()
         print(f"removed '{tid}'")
         return 0
