@@ -86,7 +86,7 @@ class BuildTest(unittest.TestCase):
         self.assertIn("not the installed version", prompt)
         self.assertNotIn("{", prompt)                               # every placeholder filled
         spec = open(os.path.join(build.dir, "THEME_SPEC.md")).read()
-        self.assertIn("always a cross on a hill", spec)              # the session reads the spec as it is now
+        self.assertIn("A Christian cross stays a prominent cross", spec)              # the session reads the spec as it is now
         self.assertNotIn("edits", build.info())                     # a dry run records nothing
 
     def test_codex_options(self):

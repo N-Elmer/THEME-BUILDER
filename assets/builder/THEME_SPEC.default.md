@@ -111,8 +111,8 @@ These are the corrections the user asked for. Treat each as a rule.
 - A grid texture inside the top bar was rejected for the glass theme: "just leave the colour".
 - Stock-grey buttons inside a themed menu were rejected (lock, power, settings, battery pill).
 - A coloured glow around windows and menus was rejected. Coloured borders are fine.
-- Icons that turned into blobs were rejected. Each icon must read as what it is. The Life's cross on
-  a hill turned into a blob more than once: it has a fixed hand-drawn glyph (section 10.4).
+- Icons that turned into blobs were rejected. Each icon must read as what it is. A Bible app's cross
+  turned into a blob more than once: Christian crosses are drawn by hand, bold (section 10.4).
 - A change that worked in one theme but not the other was rejected, repeatedly. See section 13.
 - Quality must not be traded away for battery. Efficiency changes are welcome only when the look
   stays the same.
@@ -826,19 +826,31 @@ CUSTOM = {"org.biblemulti.thelife": cross_on_hill}
 The scaffold's `icons/style.py` has complete examples (`control_panel` and `cross_on_hill`). Draw
 custom glyphs with thick strokes (at least 30 px at master size), simple shapes and clear gaps.
 
-**The Life (`org.biblemulti.thelife`) is always a cross on a hill.** Its own icon is a thin neon
-outline of a cross on a hill, and every automatic conversion turns it into a shapeless blob that
-only vaguely suggests a cross. The user has rejected that blob in more than one theme. Keep the
-scaffold's `cross_on_hill` glyph and its `CUSTOM` entry: a bold upright and beam with square-ish
-rounded ends, a clear gap between the foot of the cross and a wide low hill, and the path cut into
-the hill. Restyle the tile around it as you like, but do not replace the drawing with the app's own
-artwork, a silhouette, a threshold cut or a thinner or smaller cross. On the contact sheet it must
-read at once as a cross standing on a hill, at 128 px and at 32 px. Validation warns when the entry
-is missing; that warning must be fixed.
+**A Christian cross stays a prominent cross.** Bible, hymn, prayer and other Christian apps often
+use a cross as their icon, frequently as thin neon or hairline artwork. Automatic conversion turns
+that into a shapeless blob that only vaguely suggests a cross, and the user has rejected that blob
+in more than one theme. When an app's icon is a cross, draw a `CUSTOM` glyph for it:
+
+1. Make the cross the main element: a bold upright and beam (both at least 36 px thick at master
+   size), the beam crossing about a third of the way down, centred, with clear space around it so
+   it reads as a cross at 32 px.
+2. Then add the other details of the app's own icon (a book, a dove, rays, music notes, a frame),
+   simplified, smaller than the cross and separated from it by clear gaps, so the icon still reads
+   as that app. Add only details the original icon has.
+
+Look at the app's original icon before drawing (`animated-wallpaper pack icons-preview` shows the
+automatic conversion; the original is in the app's icon theme or `.desktop` file).
+
+**The Life (`org.biblemulti.thelife`)** is the user's own choice: a cross standing on a hill, with
+the path cut into the hill (its original icon has a hill). The scaffold's `cross_on_hill` draws it;
+keep that glyph and its `CUSTOM` entry, and restyle only the tile around it. The hill is particular
+to this app: do not add a hill under other apps' crosses. Validation warns when the entry is
+missing; that warning must be fixed.
 
 Always give the control panel app (`io.github.animatedwallpaper.ControlPanel`) a clean icon in
-your style (keep the scaffold's `CUSTOM` entry for it too). Its automatic conversion is poor; draw a `CUSTOM` glyph for it (a globe with an orbit
-ring and two sliders is the existing motif; see `control_panel()` in the scaffold's `icons/style.py`).
+your style (keep the scaffold's `CUSTOM` entry for it too). Its automatic conversion is poor; draw
+a `CUSTOM` glyph for it (a globe with an orbit ring and two sliders is the existing motif; see
+`control_panel()` in the scaffold's `icons/style.py`).
 
 The dock's Show Apps button (at the end of the dock) is part of the set too. The installer puts the
 app's own app-grid symbol (a 3 x 3 grid of rounded squares) on your tile with `glyph_icon` (or
@@ -987,7 +999,8 @@ def ratio(a, b):
 
 - [ ] `animated-wallpaper pack icons-preview` contact sheet opened and looked at.
 - [ ] Every icon recognisable; blobs replaced with `CUSTOM` glyphs.
-- [ ] The Life (`org.biblemulti.thelife`) shows a clean cross on a hill, not a blob (section 10.4).
+- [ ] Apps whose icon is a Christian cross show a bold, prominent cross with their own details, not a
+      blob; The Life shows its cross on a hill (section 10.4).
 - [ ] A sample checked at 48 px.
 - [ ] Control panel icon drawn in the theme's style.
 - [ ] Show Apps button (last on the contact sheet) matches the other tiles.

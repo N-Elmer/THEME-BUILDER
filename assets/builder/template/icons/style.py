@@ -130,7 +130,8 @@ def control_panel(n):
 def cross_on_hill(n):
     """The Life (Bible app, org.biblemulti.thelife): a bold cross standing on a hill, with the path
     leading up to it.  Its own icon is a thin neon outline that every automatic conversion turns into
-    a blob, so it is always drawn by hand.  Restyle the tile around it, keep the shape."""
+    a blob, so it is always drawn by hand.  Restyle the tile around it, keep the shape.  The hill is
+    the user's choice for this app only: other crosses get no hill (spec section 10.4)."""
     def draw(cv, n):
         w = skia.Paint(AntiAlias=True, Color4f=skia.Color4f(1, 1, 1, 1))
         u = n / 512.0
