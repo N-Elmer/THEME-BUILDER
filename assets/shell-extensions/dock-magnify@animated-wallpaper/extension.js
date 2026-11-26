@@ -72,6 +72,22 @@ export default class DockMagnify extends Extension {
         for (const dock of docks) {
             if (!this._docks.has(dock) && dock.dash)
                 this._attach(dock);
+            this._raiseShowAppsLabel(dock);
+        }
+    }
+
+    // Every dock tooltip lives in the same layer as the dock itself, stacked in creation order. The app
+    // icons' labels are made after the dock and sit above it; the Show Apps label is made while the dock
+    // is being built and sits below it, which only shows once a magnified Show Apps tile reaches over
+    // its own label. Keep that label just above the dock (checked on every scan: the dock rebuilds it).
+    _raiseShowAppsLabel(dock) {
+        try {
+            const label = dock.dash?._showAppsIcon?.label;
+            const layer = dock.get_parent();
+            if (label && layer && label.get_parent() === layer)
+                layer.set_child_above_sibling(label, dock);
+        } catch (e) {
+            console.error('dock-magnify: cannot raise the Show Apps label', e);
         }
     }
 

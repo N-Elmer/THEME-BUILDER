@@ -29,7 +29,7 @@ Build the package and install it:
 
 ```
 packaging/build_deb.sh
-sudo apt install ./dist/animated-wallpaper_1.0.2_amd64.deb
+sudo apt install ./dist/animated-wallpaper_1.0.3_amd64.deb
 ```
 
 Then open **Animated Wallpaper** from the app grid. On first start the window offers one setup step:

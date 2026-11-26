@@ -16,6 +16,7 @@ from src.controller.settings_controller import SettingsController       # noqa: 
 from src.controller.spec_controller import SpecController               # noqa: E402
 from src.controller.tasks import Tasks                                  # noqa: E402
 from src.model.environment import ENVIRONMENT                           # noqa: E402
+from src.model.session import DOCK                                      # noqa: E402
 from src.view.builder_page import BuilderPage                           # noqa: E402
 from src.view.settings_page import DEFAULT_CHOICE, SettingsPage         # noqa: E402
 from src.view.spec_page import SpecPage                                 # noqa: E402
@@ -52,6 +53,11 @@ class AppController:
         for key in ("gtk-theme", "icon-theme"):
             self.interface.connect(f"changed::{key}", lambda *_: self.paint())
         self.themes_changed()
+        try:
+            if DOCK.sync():                        # the app was updated: the dock extension follows
+                self.window.toast("Dock magnification updated: it takes effect after Alt+F2, r, Enter")
+        except OSError:
+            pass
         self.refresh(full=True)
         GLib.timeout_add_seconds(4, self.tick)
 

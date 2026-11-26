@@ -49,13 +49,27 @@ class DockMagnify:
                              capture_output=True, text=True).stdout
         return DOCK_EXTENSION in out
 
+    SRC = os.path.join(paths.SHELL_EXTENSIONS, DOCK_EXTENSION)
+    DST = os.path.join(paths.EXTENSIONS, DOCK_EXTENSION)
+
+    def sync(self) -> bool:
+        """Bring an installed copy up to the app's version (after an update of the app).  GNOME Shell
+        loads the new code at its next start.  Returns True when something was replaced."""
+        if not os.path.isdir(self.DST):
+            return False
+        changed = False
+        for f in os.listdir(self.SRC):
+            src, dst = os.path.join(self.SRC, f), os.path.join(self.DST, f)
+            if not os.path.exists(dst) or open(src, "rb").read() != open(dst, "rb").read():
+                shutil.copyfile(src, dst)
+                changed = True
+        return changed
+
     def set(self, on: bool) -> str:
         """Returns a note for the user when the shell has to be restarted before it shows."""
-        src, dst = os.path.join(paths.SHELL_EXTENSIONS, DOCK_EXTENSION), os.path.join(paths.EXTENSIONS, DOCK_EXTENSION)
         if on:
-            os.makedirs(dst, exist_ok=True)
-            for f in os.listdir(src):
-                shutil.copyfile(os.path.join(src, f), os.path.join(dst, f))
+            os.makedirs(self.DST, exist_ok=True)
+            self.sync()
         done = subprocess.run(["gnome-extensions", "enable" if on else "disable", DOCK_EXTENSION],
                               capture_output=True).returncode == 0
         if done:
