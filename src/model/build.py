@@ -350,6 +350,7 @@ class Build:
                          "session, not the pack: mention them in the report and do not work around them.")
         text = open(os.path.join(paths.BUILDER_ASSETS, "FIX_PROMPT.md")).read().format(
             situation=situation, problems=problems, reference=refs[0], app=paths.APP_DIR)
+        self._refresh_spec()
         if not dry:
             if b.get("id") != old_id:
                 self._set_request_line("Id", b["id"])
@@ -360,6 +361,50 @@ class Build:
             fh.write(text)
         self._launch(engine, flags, "FIX_PROMPT.txt", refs[0], f"Theme fix: {b.get('name', '')}", dry)
         return engine
+
+    def edit(self, request: str, engine: str | None = None, flags: str | None = None, dry: bool = False) -> str:
+        """An AI session that makes the change the user describes to this build's finished pack, then
+        validates and reinstalls it.  Returns the engine used."""
+        if not request.strip():
+            raise BuildError("describe the change first")
+        if self.sessions():
+            raise BuildError("an AI session is already open in this build: switch to its terminal window")
+        if not os.path.exists(self.manifest_path):
+            raise BuildError("this build has no finished pack to edit yet: continue it with AI first")
+        b = self.info()
+        if not b:
+            raise BuildError("cannot read build.json")
+        installed = engines()
+        engine = engine or (b.get("engine") if b.get("engine") in installed else (installed or [None])[0])
+        if engine not in installed:
+            raise BuildError("no AI assistant is installed (Claude Code or Codex)")
+        flags = b.get("flags", "") if flags is None else flags
+        refs = sorted(f for f in os.listdir(self.dir) if f.startswith("reference."))
+        if not refs:
+            raise BuildError("the build's reference picture is missing")
+        try:
+            tid = json.load(open(self.manifest_path)).get("id", b.get("id", ""))
+        except (ValueError, AttributeError):
+            tid = b.get("id", "")
+        situation = (f"it is installed as the theme `{tid}`." if tid in LIBRARY.themes() and
+                     _same_file(self.manifest_path, os.path.join(paths.PACKS, tid, "theme.json"))
+                     else "its pack is finished but is not the installed version of the theme.")
+        text = open(os.path.join(paths.BUILDER_ASSETS, "EDIT_PROMPT.md")).read().format(
+            situation=situation, request=request.strip(), reference=refs[0], app=paths.APP_DIR)
+        self._refresh_spec()
+        if not dry:
+            b.setdefault("edits", []).append({"engine": engine, "request": request.strip(),
+                                              "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M")})
+            _write_json(os.path.join(self.dir, "build.json"), b)
+        with open(os.path.join(self.dir, "EDIT_PROMPT.txt"), "w") as fh:
+            fh.write(text)
+        self._launch(engine, flags, "EDIT_PROMPT.txt", refs[0], f"Theme edit: {b.get('name', '')}", dry)
+        return engine
+
+    def _refresh_spec(self) -> None:
+        """a later session follows the spec sheet as it is now, not the copy made when the build started"""
+        if os.path.exists(spec_path()):
+            shutil.copyfile(spec_path(), os.path.join(self.dir, "THEME_SPEC.md"))
 
     def _launch(self, engine: str, flags: str, prompt_file: str, ref: str, title: str, dry: bool) -> None:
         """Open a terminal in the build folder running the AI CLI on the prompt file."""

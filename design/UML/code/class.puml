@@ -5,7 +5,7 @@ package "src.model (core library)" {
   class Theme { id; name; accent; scheme; pack_dir; video\n+load(pack_dir)\n+public() }
   class ThemeLibrary { +themes()\n+get(id)\n+accent_owners() }
   class Pack { dir\n+validate()\n+install()\n+new()\n+remove(id) }
-  class Build { dir\n+state()\n+create()\n+resume()\n+rename()\n+delete() }
+  class Build { dir\n+state()\n+create()\n+resume()\n+edit()\n+rename()\n+delete() }
   class Desktop { +apply(theme)\n+restore()\n+check()\n+current() }
   class Wallpaper { +scenes()\n+current()\n+switch(id) }
   class PlayerControl { +status()\n+set_video()\n+watch_pause()\n+user_pause() }

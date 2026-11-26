@@ -32,7 +32,7 @@ class BuilderPage(Adw.PreferencesPage):
         head.add(self.notice)
 
         g = group(self, "New theme", "Built by the AI assistant you are signed in to on this computer, "
-                  "following the Spec sheet")
+                  "following the Spec Sheet")
         self.thumb = Gtk.Picture(can_shrink=True, css_classes=["thumb"], visible=False,
                                  overflow=Gtk.Overflow.HIDDEN, valign=Gtk.Align.CENTER)
         self.thumb.set_size_request(72, 46)
@@ -191,12 +191,10 @@ class BuilderPage(Adw.PreferencesPage):
                 button("Install", wait or ("An install is running" if "install" in busy else
                                            "Install the pack (replaces an installed theme with the same id)"),
                        on.install, has_pack and not building and "install" not in busy)
-            rename = Gtk.Button(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER,
-                                tooltip_text="An install is running" if "install" in busy else
-                                "Rename this theme (also renames it under Installed themes)")
-            rename.set_sensitive("install" not in busy)
-            rename.connect("clicked", lambda _b, build=b: on.rename(build))
-            box.append(rename)
+            edit = Gtk.Button(icon_name="document-edit-symbolic", valign=Gtk.Align.CENTER,
+                              tooltip_text="Edit this theme: rename it, or have the AI change it")
+            edit.connect("clicked", lambda _b, build=b: on.edit(build))
+            box.append(edit)
             trash = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["destructive-action"],
                                valign=Gtk.Align.CENTER,
                                tooltip_text="Close this build's AI terminal before deleting it" if session

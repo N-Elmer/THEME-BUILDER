@@ -5,6 +5,8 @@
     animated-wallpaper build --resume <build folder> [--engine claude|codex] [--flags "..."]
                              [--problems-file <file>]     continue a build, or fix what validation (and the
                                                           findings in the file) reports
+    animated-wallpaper build --edit <build folder> --request-file <file> [--engine claude|codex] [--flags "..."]
+                                                          change a finished theme as the file describes
     animated-wallpaper build --engines                    the installed AI CLIs, one per line
     add --dry-run to prepare the workspace without opening the AI session
 
@@ -27,6 +29,14 @@ def main(args: list[str]) -> int:
     try:
         if "--engines" in args:
             print("\n".join(builds.engines()))
+        elif "--edit" in args:
+            if not _option(args, "--request-file"):
+                print("--edit needs --request-file <file> describing the change")
+                return 1
+            build = Build(_option(args, "--edit", ""))
+            build.edit(open(_option(args, "--request-file")).read(), _option(args, "--engine"),
+                       _option(args, "--flags"), dry)
+            print(build.dir)
         elif "--resume" in args:
             findings = ""
             if _option(args, "--problems-file"):

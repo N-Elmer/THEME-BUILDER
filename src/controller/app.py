@@ -45,7 +45,7 @@ class AppController:
         settings_page, builder_page, spec_page = SettingsPage(self.settings), BuilderPage(self.builder), SpecPage(self.spec)
         self.window.add_page(settings_page, "settings", "Settings", "preferences-system-symbolic")
         self.window.add_page(builder_page, "builder", "Theme Builder", "applications-graphics-symbolic")
-        self.window.add_page(spec_page, "spec", "Spec sheet", "text-x-generic-symbolic")
+        self.window.add_page(spec_page, "spec", "Spec Sheet", "text-x-generic-symbolic")
         self.settings.attach(settings_page)
         self.builder.attach(builder_page)          # reads themes and builds: fills self.themes
         self.spec.attach(spec_page)

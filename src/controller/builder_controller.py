@@ -170,8 +170,7 @@ class BuilderController:
         if not self.engines:
             self.window.toast("No AI assistant available")
             return
-        engine = build.get("engine") if build.get("engine") in self.engines else \
-            (self.view.form()["engine"] or self.engines[0])
+        engine = self._engine_for(build)
         argv = paths.command("build", "--resume", str(build["dir"]), "--engine", engine)
         problems = self._temp_file("check-", findings) if findings else None
         if problems:
@@ -187,6 +186,77 @@ class BuilderController:
 
         if not self.tasks.run("fix", argv, done):
             self.window.toast("An AI session is already being started")
+
+    def _engine_for(self, build: dict) -> str:
+        """the engine that built it when it is still installed, else the one chosen in the form"""
+        return build.get("engine") if build.get("engine") in self.engines else \
+            (self.view.form()["engine"] or self.engines[0])
+
+    def _why_not_ai_edit(self, build: dict) -> str:
+        if build.get("state") == "building":
+            return "The AI is still working on this build."
+        if build.get("session"):
+            return "An AI session is already open in this build: switch to its terminal window."
+        if not build.get("pack"):
+            return "This build has no finished theme yet: use Continue with AI first."
+        if not self.engines:
+            return "No AI assistant is installed (Claude Code or Codex)."
+        if self.tasks.busy & {"fix", "install"}:
+            return "Wait for the AI session or install that is starting to finish."
+        return ""
+
+    def edit(self, build: dict) -> None:
+        """the Edit button: rename the theme, or have the AI change it"""
+        name = self._name(build, "build")
+        why = self._why_not_ai_edit(build)
+        body = ("Rename it, or describe a change and let the AI make it: it opens in a terminal in this build, "
+                "changes the theme, checks it against the Spec Sheet and installs it again.")
+        if why:
+            body += "\n\nEdit with AI is not available now. " + why
+        disabled = ({"ai"} if why else set()) | ({"rename"} if "install" in self.tasks.busy else set())
+
+        def picked(response: str) -> None:
+            if response == "rename":
+                self.rename(build)
+            elif response == "ai":
+                self.edit_with_ai(build)
+
+        self.window.choose(f"Edit “{name}”", body, [("cancel", "Cancel", ""), ("rename", "Rename…", ""),
+                                                   ("ai", "Edit with AI…", "suggested")], picked, disabled)
+
+    def edit_with_ai(self, build: dict) -> None:
+        name = self._name(build, "build")
+        why = self._why_not_ai_edit(build)
+        if why:
+            self.window.toast(why)
+            return
+        engine = self._engine_for(build)
+
+        def go(request: str) -> None:
+            if self._why_not_ai_edit(build):
+                self.window.toast(self._why_not_ai_edit(build))
+                return
+            request_file = self._temp_file("edit-", request)
+            argv = paths.command("build", "--edit", str(build["dir"]), "--request-file", request_file,
+                                 "--engine", engine)
+
+            def done(ok: bool, out: str) -> None:
+                os.remove(request_file)
+                lines = [line for line in (out or "").splitlines() if line.strip()]
+                self.window.toast(f"{ENGINES.get(engine, engine)} is editing “{name}”: see the terminal window" if ok
+                                  else "Could not start the AI: " + (lines[-1] if lines else "no message"))
+                self.redraw()
+
+            if not self.tasks.run("fix", argv, done):
+                os.remove(request_file)
+                self.window.toast("An AI session is already being started")
+
+        self.window.ask_long_text(
+            f"Edit “{name}” with AI",
+            f"Describe what should change. {ENGINES.get(engine, engine)} makes the change in a terminal you can "
+            "watch, follows the Spec Sheet, then installs the theme again. Everything else stays as it is.",
+            "For example: draw The Life's icon as a clear cross on a hill, not a blob",
+            "Edit with AI", go)
 
     def rename(self, build: dict) -> None:
         old = self._name(build, "")

@@ -71,6 +71,24 @@ class BuildTest(unittest.TestCase):
         self.assertIn("2 dock app(s) have no icon", prompt)
         self.assertNotIn("resumed", build.info())                   # a dry run records nothing
 
+    def test_edit_writes_the_edit_prompt(self):
+        build = self.new()
+        with self.assertRaises(BuildError):                         # nothing finished to edit yet
+            build.edit("make the cross bolder", dry=True)
+        os.makedirs(build.pack_dir)
+        json.dump({"id": "night-harbour", "name": "Night Harbour"}, open(build.manifest_path, "w"))
+        with self.assertRaises(BuildError):
+            build.edit("   ", dry=True)
+        open(os.path.join(build.dir, "THEME_SPEC.md"), "w").write("an old copy of the spec")
+        self.assertEqual(build.edit("Draw The Life as a cross on a hill", dry=True), "claude")
+        prompt = open(os.path.join(build.dir, "EDIT_PROMPT.txt")).read()
+        self.assertIn("Draw The Life as a cross on a hill", prompt)
+        self.assertIn("not the installed version", prompt)
+        self.assertNotIn("{", prompt)                               # every placeholder filled
+        spec = open(os.path.join(build.dir, "THEME_SPEC.md")).read()
+        self.assertIn("always a cross on a hill", spec)              # the session reads the spec as it is now
+        self.assertNotIn("edits", build.info())                     # a dry run records nothing
+
     def test_codex_options(self):
         """Codex quits when given --add-dir in its read-only mode: a build always names a writable sandbox"""
         args = codex_args([])

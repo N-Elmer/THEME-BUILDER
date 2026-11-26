@@ -91,14 +91,18 @@ class MainWindow(Adw.ApplicationWindow):
         d.connect("response", lambda *_: on_close and on_close())
         d.present()
 
-    def choose(self, heading: str, body: str, responses: list[tuple[str, str, str]], on_response) -> None:
-        """responses: [(id, label, "" | "suggested" | "destructive")]; on_response(id)"""
+    def choose(self, heading: str, body: str, responses: list[tuple[str, str, str]], on_response,
+               disabled: set[str] | frozenset = frozenset()) -> None:
+        """responses: [(id, label, "" | "suggested" | "destructive")]; on_response(id);
+        disabled: ids shown but not clickable"""
         d = Adw.MessageDialog(transient_for=self, heading=heading, body=body)
         looks = {"suggested": Adw.ResponseAppearance.SUGGESTED, "destructive": Adw.ResponseAppearance.DESTRUCTIVE}
         for rid, label, look in responses:
             d.add_response(rid, label)
             if look:
                 d.set_response_appearance(rid, looks[look])
+            d.set_response_enabled(rid, rid not in disabled)
+        d.set_close_response("cancel")
         d.connect("response", lambda _d, r: on_response(r))
         d.present()
 
@@ -120,6 +124,38 @@ class MainWindow(Adw.ApplicationWindow):
         d.connect("response", lambda _d, r: r == "go" and answer() and answer() != text and on_text(answer()))
         d.present()
         entry.grab_focus()
+
+    def ask_long_text(self, heading: str, body: str, placeholder: str, label: str, on_text) -> None:
+        """a question answered in a few lines of text; on_text(text) fires only for a non-empty answer"""
+        d = Adw.MessageDialog(transient_for=self, heading=heading, body=body)
+        view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=12, right_margin=12, top_margin=10,
+                            bottom_margin=10, accepts_tab=False)
+        buf = view.get_buffer()
+        hint = Gtk.Label(label=placeholder, xalign=0, yalign=0, wrap=True, css_classes=["placeholder"],
+                         margin_start=14, margin_end=14, margin_top=11, can_target=False)
+        overlay = Gtk.Overlay(child=Gtk.ScrolledWindow(child=view, min_content_height=140, max_content_height=280,
+                                                      propagate_natural_height=True))
+        overlay.add_overlay(hint)
+        frame = Gtk.Box(css_classes=["editor-frame"], overflow=Gtk.Overflow.HIDDEN)
+        overlay.set_hexpand(True)
+        frame.append(overlay)
+        d.set_extra_child(frame)
+        d.add_response("cancel", "Cancel")
+        d.add_response("go", label)
+        d.set_response_appearance("go", Adw.ResponseAppearance.SUGGESTED)
+        d.set_close_response("cancel")
+
+        def answer() -> str:
+            return buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False).strip()
+
+        def changed(*_) -> None:
+            hint.set_visible(not answer())
+            d.set_response_enabled("go", bool(answer()))
+        buf.connect("changed", changed)
+        changed()
+        d.connect("response", lambda _d, r: r == "go" and answer() and on_text(answer()))
+        d.present()
+        view.grab_focus()
 
     def show_report(self, title: str, text: str, actions=None):
         """a window with a command's output; actions: optional [(label, tooltip, callback)] in its header"""

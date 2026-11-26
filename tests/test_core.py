@@ -73,6 +73,17 @@ class ValidationTest(unittest.TestCase):
         report, manifest = validate(SAMPLE, deep=False)        # deep would also draw icons (needs setup)
         self.assertEqual(report.errors, [])
         self.assertEqual(manifest["id"], "sample")
+        self.assertEqual([w for w in report.warnings if w.startswith("icons")], [])
+
+    def test_a_style_without_the_scaffold_glyphs_is_warned(self):
+        pack = os.path.join(tests.DATA, "no-glyphs")
+        shutil.rmtree(pack, ignore_errors=True)
+        shutil.copytree(SAMPLE, pack)
+        style = os.path.join(pack, "icons", "style.py")
+        text = open(style).read()
+        open(style, "w").write(text[:text.rindex("\nCUSTOM = {") + 1] + "CUSTOM = {}\n")
+        report, _ = validate(pack, deep=False)
+        self.assertIn("org.biblemulti.thelife", "\n".join(report.warnings))
 
     def test_broken_pack_is_refused(self):
         pack = os.path.join(tests.DATA, "broken")

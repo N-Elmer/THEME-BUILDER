@@ -11,6 +11,7 @@ API (called by the installer for every installed app and place; see APP/src/rend
     place_icon(emblem, name)  trash, computer, network...
     glyph_icon(mask, name)    optional: draws a hand-made mask from CUSTOM on the normal tile
     CUSTOM = {icon_name: fn(N) -> (N, N) mask}   optional hand-drawn glyphs where conversion fails
+                             keep the two listed at the end of this file (the spec requires them)
 All return float RGBA (N, N, 4), straight alpha, 0..1.
 """
 import math
@@ -126,4 +127,35 @@ def control_panel(n):
     return _mask(draw, n)
 
 
-CUSTOM = {"io.github.animatedwallpaper.ControlPanel": control_panel}
+def cross_on_hill(n):
+    """The Life (Bible app, org.biblemulti.thelife): a bold cross standing on a hill, with the path
+    leading up to it.  Its own icon is a thin neon outline that every automatic conversion turns into
+    a blob, so it is always drawn by hand.  Restyle the tile around it, keep the shape."""
+    def draw(cv, n):
+        w = skia.Paint(AntiAlias=True, Color4f=skia.Color4f(1, 1, 1, 1))
+        u = n / 512.0
+        cx = n / 2
+        # hill: a wide dome low in the tile
+        hill = skia.Path()
+        hill.moveTo(cx - 150 * u, 372 * u)
+        hill.quadTo(cx, 250 * u, cx + 150 * u, 372 * u)
+        hill.close()
+        cv.drawPath(hill, w)
+        # the path up the hill, cut out of the dome
+        cut = skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kClear)
+        road = skia.Path()
+        road.moveTo(cx - 34 * u, 376 * u)
+        road.lineTo(cx - 5 * u, 300 * u)
+        road.lineTo(cx + 5 * u, 300 * u)
+        road.lineTo(cx + 34 * u, 376 * u)
+        road.close()
+        cv.drawPath(road, cut)
+        # a gap between hill and cross, then the cross itself: thick, rounded, clearly a cross at 32 px
+        cv.drawRect(skia.Rect.MakeLTRB(cx - 60 * u, 286 * u, cx + 60 * u, 300 * u), cut)
+        cv.drawRoundRect(skia.Rect.MakeLTRB(cx - 19 * u, 122 * u, cx + 19 * u, 290 * u), 7 * u, 7 * u, w)   # upright
+        cv.drawRoundRect(skia.Rect.MakeLTRB(cx - 64 * u, 170 * u, cx + 64 * u, 206 * u), 7 * u, 7 * u, w)   # beam
+    return _mask(draw, n)
+
+
+CUSTOM = {"io.github.animatedwallpaper.ControlPanel": control_panel,
+          "org.biblemulti.thelife": cross_on_hill}

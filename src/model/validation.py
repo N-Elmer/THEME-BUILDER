@@ -22,6 +22,29 @@ RGBA = re.compile(r"^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$
 
 
 # ---------------------------------------------------------------- colour helpers
+TEMPLATE_STYLE = os.path.join(paths.BUILDER_ASSETS, "template", "icons", "style.py")
+
+
+def custom_names(tree) -> set[str] | None:
+    """the icon names a style's `CUSTOM = {...}` lists (none when it has no CUSTOM), or None when CUSTOM
+    is built some other way than a plain dict"""
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "CUSTOM" for t in node.targets):
+            if not isinstance(node.value, ast.Dict):
+                return None
+            names = {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+    return names
+
+
+def required_glyphs() -> set[str]:
+    """the hand-drawn glyphs the scaffold ships, which every pack keeps (THEME_SPEC section 10.4)"""
+    try:
+        return custom_names(ast.parse(_read(TEMPLATE_STYLE))) or set()
+    except (OSError, SyntaxError):
+        return set()
+
+
 def rgb(c):
     """(r, g, b, a) 0..1 from '#rrggbb' or 'rgba(r, g, b, a)'; None if neither"""
     if not isinstance(c, str):
@@ -276,6 +299,11 @@ def validate(pack, rep=None, deep=True):
             tree = ast.parse(_read(spath))
             defs = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
             lack = [f for f in ("app_icon", "folder_icon", "place_icon") if f not in defs]
+            have = custom_names(tree)
+            missing = sorted(required_glyphs() - have) if have is not None else []
+            if missing:
+                rep.warn("icons: CUSTOM must keep the scaffold's hand-drawn glyphs (spec section 10.4); missing: "
+                         + ", ".join(missing))
             if lack:
                 rep.err("icons: style.py must define " + ", ".join(lack))
             elif deep and not ENVIRONMENT.ready():

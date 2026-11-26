@@ -19,7 +19,8 @@ Built for Ubuntu 24.04 with GNOME 46 on X11 and an Intel GPU. Other setups are o
   request.
 - **Builds new themes.** Give it a picture, a name and a prompt; an AI session follows the spec sheet
   (`assets/builder/THEME_SPEC.default.md`, editable in the app) and produces a theme pack that the
-  app validates and installs.
+  app validates and installs. A finished build can be renamed or changed later with Edit, which
+  opens an AI session that makes the change you describe and installs the theme again.
 
 The app ships no themes: every theme is built from your own picture.
 
@@ -29,7 +30,7 @@ Build the package and install it:
 
 ```
 packaging/build_deb.sh
-sudo apt install ./dist/animated-wallpaper_1.0.3_amd64.deb
+sudo apt install ./dist/animated-wallpaper_1.0.4_amd64.deb
 ```
 
 Then open **Animated Wallpaper** from the app grid. On first start the window offers one setup step:
