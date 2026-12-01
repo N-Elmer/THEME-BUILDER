@@ -1,4 +1,4 @@
-# Animated Wallpaper
+# THEME 🖥️🖥️ BUILDER
 
 A personal project by Elmer ([N-Elmer](https://github.com/N-Elmer)), MIT License. Source: https://github.com/N-Elmer/THEME-BUILDER
 
