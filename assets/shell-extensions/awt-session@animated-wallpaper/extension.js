@@ -1,22 +1,47 @@
 // Animated Wallpaper Session
 //
-// GTK4/libadwaita apps take a theme's exact window colours from per-accent colour files kept by the
-// Animated Wallpaper app (see src/model/appcolors.py).  The app writes the folder's path into the file
-// "overlay-dir" next to this script when it installs the extension.  GLib finds the colour files
-// through the G_RESOURCE_OVERLAYS environment variable, which an app must have when it starts.
-// Apps opened from the dock, the app grid or search inherit the shell's environment, so setting the
-// variable here makes it reach them without logging out.  The shell itself is not affected.
+// Two small jobs for the Animated Wallpaper app (src/model/appcolors.py installs this extension):
+//
+// 1. Live window colours.  GTK4/libadwaita apps take a theme's exact window colours from per-accent
+//    colour files kept by the app.  GLib finds them through the G_RESOURCE_OVERLAYS environment variable,
+//    which an app must have when it starts.  Apps opened from the dock, the app grid or search inherit
+//    the shell's environment, so setting the variable here makes it reach them without logging out.
+//    The app writes the folder into the file "overlay-dir" next to this script; without it, this job
+//    is off.  The shell itself is not affected.
+//
+// 2. Windows on Wayland.  The pause watcher pauses the wallpaper on a monitor that an opaque maximized
+//    or fullscreen window fills.  In an X11 session it sees the windows itself; in a Wayland session it
+//    cannot, so this extension writes them to <runtime-dir>/windows, one line per such window on the
+//    current workspace:  x y width height app-id  (frame rectangle in device pixels).
+//    It draws nothing.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const PREFIX = '/org/gnome/Adwaita/styles';
 
+function readNote(path) {
+    try {
+        const [ok, bytes] = GLib.file_get_contents(path);
+        return ok ? new TextDecoder().decode(bytes).trim() : '';
+    } catch (e) {
+        return '';
+    }
+}
+
 export default class AwtSession extends Extension {
     enable() {
+        this._setOverlay();
+        this._runtime = readNote(GLib.build_filenamev([this.path, 'runtime-dir'])) ||
+            GLib.build_filenamev([GLib.get_user_runtime_dir(), 'animated-wallpaper']);
+        if (Meta.is_wayland_compositor())
+            this._watchWindows();
+    }
+
+    _setOverlay() {
         try {
-            const [ok, bytes] = GLib.file_get_contents(GLib.build_filenamev([this.path, 'overlay-dir']));
-            const dir = ok ? new TextDecoder().decode(bytes).trim() : '';
+            const dir = readNote(GLib.build_filenamev([this.path, 'overlay-dir']));
             if (!dir)
                 return;
             const entry = `${PREFIX}=${dir}`;
@@ -34,9 +59,76 @@ export default class AwtSession extends Extension {
         }
     }
 
+    // ---------------------------------------------------------------- windows (Wayland)
+    _watchWindows() {
+        this._signals = [];
+        const on = (object, signal) => this._signals.push([object, object.connect(signal, () => this._queue())]);
+        on(global.display, 'restacked');
+        on(global.display, 'window-created');
+        on(global.workspace_manager, 'active-workspace-changed');
+        on(global.window_manager, 'size-change');
+        on(global.window_manager, 'minimize');
+        on(global.window_manager, 'unminimize');
+        on(global.window_manager, 'destroy');
+        // maximize/fullscreen changes and moves that send no signal above: a slow look as well
+        this._poll = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
+            this._write();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._write();
+    }
+
+    _queue() {
+        if (this._pending)
+            return;
+        this._pending = GLib.timeout_add(GLib.PRIORITY_LOW, 150, () => {
+            this._pending = 0;
+            this._write();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _write() {
+        const workspace = global.workspace_manager.get_active_workspace();
+        const lines = [];
+        for (const actor of global.get_window_actors()) {
+            const w = actor.meta_window;
+            if (!w || w.minimized || w.get_window_type() !== Meta.WindowType.NORMAL)
+                continue;
+            if (!w.is_on_all_workspaces() && w.get_workspace() !== workspace)
+                continue;
+            // GNOME 45-48: get_maximized() flags; later versions: is_maximized()
+            const flags = Meta.MaximizeFlags;
+            const maximized = w.get_maximized && flags ? w.get_maximized() === flags.BOTH : !!w.is_maximized?.();
+            if (!maximized && !w.is_fullscreen())
+                continue;
+            const r = w.get_frame_rect();
+            const id = (w.get_gtk_application_id() || w.get_wm_class() || 'unknown').replace(/\s+/g, '_');
+            lines.push(`${r.x} ${r.y} ${r.width} ${r.height} ${id}`);
+        }
+        const text = lines.join('\n') + (lines.length ? '\n' : '');
+        if (text === this._last)
+            return;
+        this._last = text;
+        try {
+            GLib.mkdir_with_parents(this._runtime, 0o700);
+            GLib.file_set_contents(GLib.build_filenamev([this._runtime, 'windows']), text);
+        } catch (e) {
+            console.error(`awt-session: ${e}`);
+        }
+    }
+
     disable() {
-        // Nothing to undo on purpose: the variable only points at a folder of colour files.  With the
-        // themes removed that folder is empty and apps fall back to their built-in colours.
-        // (Stays enabled on the lock screen so apps opened right after unlocking still get it.)
+        // The live-colour variable is left in place on purpose: it only points at a folder of colour
+        // files, and with the themes removed that folder is empty.  (The extension stays enabled on the
+        // lock screen so apps opened right after unlocking still get it.)
+        for (const [object, id] of this._signals ?? [])
+            object.disconnect(id);
+        this._signals = [];
+        if (this._poll)
+            GLib.source_remove(this._poll);
+        if (this._pending)
+            GLib.source_remove(this._pending);
+        this._poll = this._pending = 0;
     }
 }

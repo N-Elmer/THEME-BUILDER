@@ -11,13 +11,13 @@ files are not brought over: this app ships no themes.
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import signal
 import subprocess
 import time
 
+from src.files import read_bytes, read_json
 from src import paths
 from src.model import appcolors
 from src.model.environment import ENVIRONMENT
@@ -54,7 +54,7 @@ def _old_processes() -> list[int]:
         if not pid.isdigit():
             continue
         try:
-            argv = [a.decode(errors="ignore") for a in open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0") if a]
+            argv = [a.decode(errors="ignore") for a in read_bytes(f"/proc/{pid}/cmdline").split(b"\0") if a]
         except OSError:
             continue
         if any(a.startswith(OLD) and a.endswith("wallpaper-watcher.py") for a in argv) or \
@@ -90,7 +90,7 @@ def migrate() -> int:
         if _copy(src, dst):
             say("  copied", os.path.basename(dst))
     try:
-        old_settings = json.load(open(f"{OLD}/settings.json"))
+        old_settings = read_json(f"{OLD}/settings.json")
         SETTINGS.save(link_theme=bool(old_settings.get("link_theme", True)))
     except (OSError, ValueError):
         pass

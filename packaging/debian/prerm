@@ -1,0 +1,7 @@
+#!/bin/sh
+# Files the package does not list: Python's caches, and the wheels the installer put in.
+set -e
+find /opt/animated-wallpaper -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    rm -rf /opt/animated-wallpaper/wheels
+fi

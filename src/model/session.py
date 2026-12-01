@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 
+from src.files import read_bytes, read_text
 from src import paths
 
 LOGIN_ENTRY = os.path.join(paths.AUTOSTART, "animated-wallpaper.desktop")
@@ -27,7 +28,7 @@ class LoginEntry:
 
     def enabled(self) -> bool:
         try:
-            text = open(LOGIN_ENTRY, errors="ignore").read()
+            text = read_text(LOGIN_ENTRY, errors="ignore")
         except OSError:
             return False
         return not re.search(r"(?m)^(X-GNOME-Autostart-enabled=false|Hidden=true)", text)
@@ -60,7 +61,7 @@ class DockMagnify:
         changed = False
         for f in os.listdir(self.SRC):
             src, dst = os.path.join(self.SRC, f), os.path.join(self.DST, f)
-            if not os.path.exists(dst) or open(src, "rb").read() != open(dst, "rb").read():
+            if not os.path.exists(dst) or read_bytes(src) != read_bytes(dst):
                 shutil.copyfile(src, dst)
                 changed = True
         return changed

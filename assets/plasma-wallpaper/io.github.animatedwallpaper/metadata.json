@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [{"Name": "TERRA-X", "Website": "https://terraexploration.space"}],
+        "Description": "Plays an Animated Wallpaper theme's video, paused when a window covers the screen",
+        "Icon": "io.github.animatedwallpaper.ControlPanel",
+        "Id": "io.github.animatedwallpaper",
+        "License": "MIT",
+        "Name": "Animated Wallpaper",
+        "Version": "1"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

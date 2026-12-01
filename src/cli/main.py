@@ -15,9 +15,11 @@ USAGE = """Animated Wallpaper {version}
     animated-wallpaper build ...          start or continue an AI theme build
     animated-wallpaper player ...         the wallpaper player: start, stop, pause, status
     animated-wallpaper decoder ...        choose GPU or CPU video decoding
+    animated-wallpaper gpu ...            the graphics cards, and which one renders wallpapers
     animated-wallpaper watcher ...        the pause watcher: start, stop, status
-    animated-wallpaper setup              install the drawing libraries (once, needs the internet)
+    animated-wallpaper setup              install the drawing libraries (once)
     animated-wallpaper migrate            bring over themes and settings from a pre-1.0 install
+    animated-wallpaper doctor             check that everything is in place (after a log-in, reboot or lock)
     animated-wallpaper paths              show where the app keeps its things
     animated-wallpaper version
 
@@ -33,10 +35,12 @@ COMMANDS = {
     "build": ("src.cli.build", "main"),
     "player": ("src.cli.player", "main"),
     "decoder": ("src.cli.decoder", "main"),
+    "gpu": ("src.cli.gpu", "main"),
     "watcher": ("src.cli.watcher", "main"),
     "setup": ("src.cli.setup", "main"),
     "migrate": ("src.cli.migrate", "main"),
     "paths": ("src.cli.setup", "show_paths"),
+    "doctor": ("src.cli.doctor", "main"),
     # internal: run by the app itself
     "player-service": ("src.service.player", "main"),
     "watcher-service": ("src.service.watcher", "main"),

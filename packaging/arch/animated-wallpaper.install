@@ -1,0 +1,11 @@
+post_install() {
+    python3 -m compileall -q /opt/animated-wallpaper/app.py /opt/animated-wallpaper/src >/dev/null 2>&1 || true
+}
+post_upgrade() {
+    post_install
+}
+pre_remove() {
+    # files the package does not list: Python's caches, and the wheels the installer put in
+    find /opt/animated-wallpaper -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
+    rm -rf /opt/animated-wallpaper/wheels
+}

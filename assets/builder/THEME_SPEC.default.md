@@ -215,7 +215,9 @@ pack/
 base theme. Reference images in `shell/` by bare file name, for example `url("panel.png")`.
 
 Keep the renderer in `render/`, runnable as `python render.py video OUT.mp4`, so the wallpaper
-can be re-rendered later (for a different frame rate, or after a fix).
+can be re-rendered later (for a different frame rate, a different screen, or after a fix). It must
+read its size, frame rate and GPU from the environment (section 6.2), because
+`animated-wallpaper pack render` re-renders it that way for another screen.
 
 ### 5.2 `theme.json` (schema 1)
 
@@ -328,12 +330,28 @@ Use the app's drawing environment, `DATA/venv` (`DATA/venv/bin/python`). It has 
 | 2D overlays (labels, lines, small shapes) | `skia-python` | draw to RGBA layers, upload as textures, composite in the shader |
 | Encoding | `ffmpeg` fed raw RGB over a pipe | see 6.6 |
 
-Device index: `0` is the NVIDIA card (fast; a full render takes about 2 to 5 minutes), `1` is the
-Intel graphics (about 6 or more minutes; use it when the laptop is on battery or NVIDIA is not
-available). Read it from an environment variable with a default, as the references do
-(`GL_DEVICE`). These EGL indices are not the same thing as `/dev/dri/renderD*` numbers; the
-render-node numbers swap between boots, so never hard-code one. If you need the Intel node, look
-it up through `/sys/class/drm/renderD*/device/vendor` (`0x8086` is Intel).
+Device index: never hard-code one. EGL numbers its devices differently on every computer, and
+even between boots (on the reference laptop `1` is a broken second entry for the NVIDIA card and
+the Intel graphics is `2`). Ask the app instead:
+
+```
+eval "$(animated-wallpaper gpu render-env)"      # sets GL_DEVICE, W, H (and WIDTH, HEIGHT)
+animated-wallpaper gpu                           # the cards of this computer, for the report
+```
+
+`render-env` picks the separate graphics card on mains power (fast: a full render takes about 2 to
+5 minutes on the reference NVIDIA card) and the integrated one on battery (about 6 minutes or
+more), and gives the size of the largest monitor. Your renderer reads them, with these exact names
+and defaults:
+
+```python
+W, H = int(os.environ.get("W", "2560")), int(os.environ.get("H", "1600"))
+FPS = int(os.environ.get("FPS", "20"))
+dev = int(os.environ.get("GL_DEVICE", "0"))
+```
+
+Author the scene for any size: place things in fractions of `W` and `H` (or scale from one
+reference height), never in fixed pixels, so a re-render at another size looks the same.
 
 Check which GPU you got: print `ctx.info["GL_RENDERER"]` once. If it says `llvmpipe`, you are in a
 sandbox that hides the graphics card (Codex runs commands in one). Software rendering takes hours, so
@@ -387,7 +405,7 @@ main(argv)
   single frames look slow. Continuous rendering runs at several frames per second.
 - **Never poll `nvidia-smi`.** It wakes the NVIDIA card and raises the laptop's draw by more than
   20 W while it is awake.
-- **Check power before a long render.** Read `/sys/class/power_supply/AC*/online`. On battery,
+- **Check power before a long render.** `animated-wallpaper gpu` says "on battery" or "on mains power". On battery,
   prefer the Intel device, or tell the user the render is waiting for mains.
 - **Small or missing map shapes need a fallback.** If you draw from a dataset (countries, stars),
   check that the items you need exist in it; give missing ones explicit coordinates.
@@ -414,7 +432,7 @@ scene at `t = 0` exactly.
 
 | Property | Value |
 |---|---|
-| Resolution | the display's native resolution (run `xrandr \| grep '*'`; the reference machine is 2560x1600) |
+| Resolution | the largest monitor's native resolution (`W` and `H` from `animated-wallpaper gpu render-env`; the reference machine is 2560x1600) |
 | Frame rate | 20 fps |
 | Length | exactly 30.0 s, 600 frames |
 | Codec | H.264, `yuv420p` |
@@ -430,6 +448,9 @@ ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s {W}x{H} -r 20 -i - \
   -movflags +faststart OUT.mp4
 ```
 
+If `ffmpeg -encoders` lists no `libx264` (Fedora's own `ffmpeg-free`), use `-c:v libopenh264 -b:v 12M`
+instead (and say so in the report: the user can install the full ffmpeg from RPM Fusion for x264).
+
 Render to a hidden name such as `.wallpaper.rendering.mp4` and rename when it is complete, so a
 half-written file is never picked up.
 
@@ -439,6 +460,15 @@ motion-blur cadence. Set the frame rate in the renderer.
 
 Do not use AV1 (it decodes on the CPU here) and do not lower the resolution (text and fine lines
 blur).
+
+### 6.6.1 Other screens
+
+The player fills every monitor with the video at the video's own shape: when a monitor's shape
+differs (a 16:9 monitor, a square one, a portrait one), the video is enlarged until it covers the
+monitor and the overflow is cut off evenly on both sides. Nothing is ever stretched. So keep the
+hero and anything that must stay whole inside the middle 80 percent of the width and of the height.
+A monitor of the same shape but another size shows the video scaled; the user can re-render it for
+their screen with `animated-wallpaper pack render`.
 
 ### 6.7 Battery rules that do not cost quality
 
@@ -899,7 +929,7 @@ do not edit their files.
 | Player | shows the video on the desktop layer in a seamless loop, GPU-decoded by default | `APP/src/service/player.py` |
 | Pause watcher | pauses the wallpaper behind an opaque maximized or fullscreen window, while the screen is locked, and after 3 minutes idle on battery; keeps it playing behind the terminal, VS Code and see-through windows; respects a manual pause | `APP/src/service/watcher.py` |
 | Wallpaper switching | `animated-wallpaper wallpaper <id>` sets the video and, when linked, the matching desktop theme | `APP/src/model/wallpaper.py` |
-| Desktop theme switching | shell theme, icon set, app colours, terminal, dock; "Ubuntu default" restores the user's original settings | `APP/src/model/desktop.py` |
+| Desktop theme switching | shell theme, icon set, app colours, terminal, dock; "Ubuntu default" restores the user's original settings | `APP/src/model/desktops/` (one backend per desktop) |
 | Live GTK3 colours | a small GTK module reloads `gtk3.css` into running apps | `APP/assets/gtk3-module/` |
 | Dock magnification | shared GNOME Shell extension | `dock-magnify@animated-wallpaper` |
 | Settings app | the "Animated Wallpaper" app lists installed themes and all settings | `APP/src/view/`, `APP/src/controller/` |
@@ -911,6 +941,25 @@ Consequences for your work:
 - Do not change the player's settings or its decoding choice.
 - Do not change GNOME settings with `gsettings` or `dconf`. The installer and `animated-wallpaper theme`
   set everything a theme needs and record the user's originals for restore.
+
+### 12.1 Other desktops
+
+The same pack also themes KDE Plasma and XFCE (and GNOME on other distributions and on Wayland). Their
+looks are computed by the app from your pack's colours; you add nothing for them, and you must not
+add desktop-specific files. Choose the colours knowing where they also go:
+
+| Pack value | KDE Plasma | XFCE |
+|---|---|---|
+| `window_bg_color`, `window_fg_color` | window and panel colours | window colours |
+| `view_bg_color`, `view_fg_color` | lists, text areas | lists, text areas |
+| `headerbar_bg_color`, `headerbar_fg_color`, `headerbar_backdrop_color` | title bars (active, inactive) | xfwm4 window frames |
+| `accent_bg_color`, `accent_fg_color` | selection, checked controls | selection, checked controls, frame close button |
+| `accent_color`, `line` | focus, links, the title bar's underline | focus, links, the title bar's underline |
+| `dock.background`, `dock.opacity` | | the panel |
+| `terminal` | Konsole | xfce4-terminal |
+
+The icon set inherits from Yaru on Ubuntu and from the desktop's own theme elsewhere (Adwaita,
+Breeze). The wallpaper plays on every monitor and fills each at the video's own shape (6.6.1).
 
 ---
 

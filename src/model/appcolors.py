@@ -29,6 +29,7 @@ import glob
 import os
 import subprocess
 
+from src.files import read_bytes, read_text
 from src import paths
 from src.model.theme import GTK4_NAMES, LIBRARY, Theme
 
@@ -119,7 +120,7 @@ def _shell_pid():
 
 def _environ(pid):
     try:
-        return open(f"/proc/{pid}/environ", "rb").read().decode(errors="ignore").split("\0")
+        return read_bytes(f"/proc/{pid}/environ").decode(errors="ignore").split("\0")
     except OSError:
         return []
 
@@ -137,7 +138,7 @@ def shell_passes_it():
     if _has_entry(_environ(pid)):
         return True
     try:
-        mark = open(SHELL_MARK).read().split("\n")
+        mark = read_text(SHELL_MARK).split("\n")
         return int(mark[0]) == pid and ENTRY in mark[1].split(":")
     except (OSError, ValueError, IndexError):
         return False
@@ -167,7 +168,6 @@ def extension_state():
 
 def activate_session():
     """Put the variable everywhere a new app can get it from (see the module text).  Safe to repeat."""
-    import shutil
     # 1. the running user service manager + D-Bus activation environment
     if not manager_has_it():
         cur = ""
@@ -179,14 +179,29 @@ def activate_session():
         subprocess.run(["dbus-update-activation-environment", "--systemd", f"G_RESOURCE_OVERLAYS={val}"],
                        capture_output=True)
     # 2. the shell extension: installed (kept in step with our copy) and enabled
+    install_extension(overlay=True)
+
+
+def wayland() -> bool:
+    return os.environ.get("XDG_SESSION_TYPE", "") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY"))
+
+
+def install_extension(overlay: bool = False) -> None:
+    """Install (kept in step with the app's copy) and enable the awt-session extension.  Its two jobs:
+    passing the live-colour setting to apps (overlay=True writes the folder it passes on), and, in a
+    Wayland session, telling the pause watcher which windows fill a monitor (X11 cannot see them)."""
+    import shutil
     try:
         os.makedirs(EXT_DST, exist_ok=True)
         for f in os.listdir(EXT_SRC):
             src, dst = os.path.join(EXT_SRC, f), os.path.join(EXT_DST, f)
-            if not os.path.exists(dst) or open(src, "rb").read() != open(dst, "rb").read():
+            if not os.path.exists(dst) or read_bytes(src) != read_bytes(dst):
                 shutil.copyfile(src, dst)
-        with open(os.path.join(EXT_DST, "overlay-dir"), "w") as fh:      # the extension reads the folder here
-            fh.write(paths.OVERLAY_DIR + "\n")
+        if overlay:
+            with open(os.path.join(EXT_DST, "overlay-dir"), "w") as fh:      # the extension reads the folder here
+                fh.write(paths.OVERLAY_DIR + "\n")
+        with open(os.path.join(EXT_DST, "runtime-dir"), "w") as fh:          # where it reports windows
+            fh.write(paths.RUNTIME + "\n")
     except OSError:
         return
     enabled = subprocess.run(["gsettings", "get", "org.gnome.shell", "enabled-extensions"],
@@ -204,8 +219,15 @@ def activate_session():
 
 def deactivate_session():
     import shutil
-    subprocess.run(["gnome-extensions", "disable", EXT_UUID], capture_output=True)
-    shutil.rmtree(EXT_DST, ignore_errors=True)
+    if wayland():
+        # the extension stays for the wallpaper's sake (window reports); only its colour job ends
+        try:
+            os.remove(os.path.join(EXT_DST, "overlay-dir"))
+        except OSError:
+            pass
+    else:
+        subprocess.run(["gnome-extensions", "disable", EXT_UUID], capture_output=True)
+        shutil.rmtree(EXT_DST, ignore_errors=True)
     for line in subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True,
                                text=True).stdout.splitlines():
         if line == f"G_RESOURCE_OVERLAYS={ENTRY}":       # only if it holds nothing but our entry
@@ -231,7 +253,7 @@ def apps_without_colours():
     out = set()
     for pid, cls in _window_pids().items():
         try:
-            if "libadwaita-1.so" in open(f"/proc/{pid}/maps").read() and not _has_entry(_environ(pid)):
+            if "libadwaita-1.so" in read_text(f"/proc/{pid}/maps") and not _has_entry(_environ(pid)):
                 out.add(cls)
         except OSError:
             continue

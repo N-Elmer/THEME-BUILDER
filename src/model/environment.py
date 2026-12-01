@@ -1,8 +1,13 @@
 """The app's own Python environment for drawing (icon sets, wallpaper renderers).
 
-The drawing libraries (numpy, scipy, skia, moderngl) are not all packaged by Ubuntu, so the app keeps
-them in a virtual environment inside its data folder.  It also sees the system packages, which is
-where GTK's Python bindings and Pillow come from.
+numpy, scipy, Pillow and GTK's bindings come from the distribution (the package depends on them).  The
+drawing libraries no distribution packages (skia, moderngl: requirements.txt) go into a virtual
+environment in the app's data folder, which also sees the system's packages.
+
+The installer brings those as wheels (APP/wheels, packaging/build_installer.sh) for Python 3.12 to
+3.15, so setting up needs no internet; where they do not fit (another Python, a CPU without wheels)
+they are downloaded, and built if need be.  numpy and scipy are downloaded too only when the system
+has none.
 """
 
 from __future__ import annotations
@@ -14,6 +19,8 @@ import sys
 from src import paths
 
 REQUIREMENTS = os.path.join(paths.APP_DIR, "requirements.txt")
+SYSTEM_LIBS = "import numpy, scipy"                  # from the distribution; downloaded only when missing
+WHEELS = os.path.join(paths.APP_DIR, "wheels")            # bundled by the package
 PROBE = "import numpy, scipy, skia, PIL, gi"
 
 
@@ -32,7 +39,8 @@ class RenderEnvironment:
             return False
 
     def setup(self) -> int:
-        """Create the environment and install the libraries (needs the internet, about 150 MB)."""
+        """Create the environment and install the libraries: from the installer's wheels when they fit,
+        else from the internet (about 16 MB)."""
         os.makedirs(paths.DATA_DIR, exist_ok=True)
         if not os.path.exists(paths.VENV_PY):
             print(f"creating {paths.VENV}", flush=True)
@@ -40,9 +48,16 @@ class RenderEnvironment:
             if r.returncode != 0:
                 print("could not create the environment (is python3-venv installed?)")
                 return 1
+        pip = [paths.VENV_PY, "-m", "pip", "install", "--disable-pip-version-check", "-r", REQUIREMENTS]
+        if subprocess.run([paths.VENV_PY, "-c", SYSTEM_LIBS], capture_output=True).returncode != 0:
+            print("numpy and scipy are not installed on this system: downloading them", flush=True)
+            subprocess.run(pip[:-2] + ["numpy", "scipy"])
+        if not self.probe() and os.path.isdir(WHEELS):
+            print("installing the drawing libraries from the package (no download)", flush=True)
+            subprocess.run(pip + ["--no-index", "--find-links", WHEELS])
         if not self.probe():
-            print("installing the drawing libraries", flush=True)
-            subprocess.run([paths.VENV_PY, "-m", "pip", "install", "--disable-pip-version-check", "-r", REQUIREMENTS])
+            print("downloading and installing the drawing libraries (about 16 MB)", flush=True)
+            subprocess.run(pip)
         if not self.probe():
             print("the drawing libraries could not be installed")
             return 1

@@ -45,20 +45,30 @@ class SettingsPage(Adw.PreferencesPage):
         row(g, "Desktop theme", "Shell theme, GTK colours, dock colours and icon set together", self.theme)
         self.icons = Segmented([], on.pick_icons)
         row(g, "Icon set only", "Change just the icons, keep everything else", self.icons)
+        self.auto_icons = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.auto_icons._quiet = False
+        self.auto_icons.connect("notify::active",
+                                lambda s, _p: None if s._quiet else on.set_auto_icons(s.get_active()))
+        self.icons_now = pill("Update now", on.update_icons, tooltip_text="Draw the missing icons now")
+        r = row(g, "Icons for new apps", "Apps installed later get icons in every theme's style, automatically",
+                self.icons_now, self.auto_icons)
+        r.set_activatable_widget(self.auto_icons)
         self.theme_status = Gtk.Label(css_classes=["mono"], wrap=True, xalign=1, max_width_chars=40)
         row(g, "Current", None, self.theme_status)
         self.live_label = Gtk.Label(label="checking…", css_classes=["status-off"])
         self.live_button = pill("Turn on…", on.live_colours, visible=False)
-        row(g, "Live window colours",
+        self.live_row = row(g, "Live window colours",
             "Open app windows change colours with the theme, without being closed and reopened",
             self.live_label, self.live_button)
 
-        g = group(self, "Dock")
+        self.desktop_group = g
+        g = self.dock_group = group(self, "Dock")
         self.dock = switch_row("Magnify icons on hover",
                                "First time only: press Alt+F2, type r, Enter (or log out and in)", on.set_dock)
         g.add(self.dock)
 
-        g = group(self, "Video decoding", "GPU (Intel VA-API) is the default and uses the least power")
+        g = group(self, "Video decoding", "GPU is the default: the graphics card that uses the least power "
+                  "(Intel or AMD through VA-API, NVIDIA when it is the only one)")
         self.decoder = Segmented([("gpu", "GPU"), ("cpu", "CPU")], on.pick_decoder)
         row(g, "Decode on", "Changing this restarts the wallpaper player", self.decoder)
         self.decoder_status = Gtk.Label(css_classes=["mono"], wrap=True, xalign=1, max_width_chars=44)
@@ -77,6 +87,11 @@ class SettingsPage(Adw.PreferencesPage):
         row(g, "Desktop look", "Puts back your original theme, icons, dock and app colours", reset)
 
     # ---------------------------------------------------------------- showing state
+    def show_features(self, features, desktop: str) -> None:
+        """only what this desktop can do: GNOME has the live-colour switch and the dock magnifier"""
+        self.live_row.set_visible("live-colours" in features)
+        self.dock_group.set_visible("dock-magnify" in features)
+        self.desktop_group.set_description(f"{desktop}: top bar or panel, menus, window colours, terminal and icons")
     def show_themes(self, themes: list[dict]) -> None:
         """themes: the public form of every installed theme"""
         choices = [(t["id"], t["name"]) for t in themes]
@@ -105,6 +120,13 @@ class SettingsPage(Adw.PreferencesPage):
         self.theme.show_value(theme_id)
         self.icons.show_value(icons_id)
         self.theme_status.set_label(text)
+
+    def show_auto_icons(self, on: bool) -> None:
+        quiet_switch(self.auto_icons, on)
+
+    def show_icons_busy(self, busy: bool) -> None:
+        self.icons_now.set_sensitive(not busy)
+        self.icons_now.set_label("Updating…" if busy else "Update now")
 
     def show_live(self, state: str) -> None:
         label, css = LIVE.get(state, ("unknown", "status-off"))

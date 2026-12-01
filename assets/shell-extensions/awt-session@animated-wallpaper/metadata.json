@@ -1,8 +1,17 @@
 {
   "uuid": "awt-session@animated-wallpaper",
   "name": "Animated Wallpaper Session",
-  "description": "Lets apps started from the desktop load the active animated-wallpaper theme's window colours live. Sets one environment variable for apps launched by the shell; draws nothing.",
-  "shell-version": ["45", "46"],
-  "session-modes": ["user", "unlock-dialog"],
-  "version": 1
+  "description": "Lets apps started from the desktop load the active animated-wallpaper theme's window colours live, and in a Wayland session tells the wallpaper which windows fill a monitor. Draws nothing.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49"
+  ],
+  "session-modes": [
+    "user",
+    "unlock-dialog"
+  ],
+  "version": 2
 }

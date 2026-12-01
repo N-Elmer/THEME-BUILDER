@@ -3,18 +3,20 @@
     pack-icons build   <pack dir> <IconThemeName> <inherits> [<folder>]   write ~/.local/share/icons/<folder or name>
     pack-icons preview <pack dir> <out.png>                    contact sheet (large + 32 px) for review
     pack-icons smoke   <pack dir>                              render a few icons and sanity-check them
+    pack-icons update  <pack dir> <IconThemeName> [<pack dir> <IconThemeName> ...]
+                       draw the app icons missing from installed sets (apps installed since they were built)
 
 Runs in the app's drawing environment (numpy, scipy, skia, Pillow).  The style module API is described
 in assets/builder/THEME_SPEC.default.md and src/render/awt_icons.py.
 """
 import importlib.util
-import json
 import os
 import subprocess
 import sys
 
 import numpy as np
 
+from src.files import read_json, write_json
 from src import paths
 from src.render import icons as bt
 
@@ -30,7 +32,7 @@ SHOW_APPS = bt.SHOW_APPS
 
 
 def load_style(pack):
-    m = json.load(open(os.path.join(pack, "theme.json")))
+    m = read_json(os.path.join(pack, "theme.json"))
     path = os.path.join(pack, (m.get("icons") or {}).get("style", "icons/style.py"))
     sys.path.insert(0, os.path.dirname(path))
     spec = importlib.util.spec_from_file_location("awt_pack_style", path)
@@ -89,11 +91,10 @@ def build(pack, theme, inherits, folder=None):
     staging folder and swaps it into place, so a half-written set is never visible)"""
     style = load_style(pack)
     apps, snaps = bt.app_icons()
-    # launchers whose .desktop file names a picture by path (snaps): model/desktop.py points them at
+    # launchers whose .desktop file names a picture by path (snaps): model/desktops/base.py points them at
     # the themed icon built here
     os.makedirs(paths.STATE, exist_ok=True)
-    with open(paths.SNAP_ICONS, "w") as fh:
-        json.dump(snaps, fh, indent=1)
+    write_json(paths.SNAP_ICONS, snaps)
     folder = folder or theme
     root = os.path.join(paths.ICONS, folder)
     made = 0
@@ -119,6 +120,37 @@ def build(pack, theme, inherits, folder=None):
                 fh.write(f"[{s}x{s}/{c}]\nSize={s}\nContext={ctx}\nType=Fixed\n\n")
     subprocess.run(["gtk-update-icon-cache", "-f", "-q", "-t", root], capture_output=True)
     print(f"icons: {made} app icons + places built")
+
+
+def update(pairs):
+    """Draw the app icons an installed set lacks: apps installed after the set was built.  Only new
+    pictures are added (the ones already there stay as they are), so this is cheap when nothing is new.
+    Prints "new app icons: <n>" per set; model/pack.py reads it."""
+    apps, snaps = bt.app_icons()
+    os.makedirs(paths.STATE, exist_ok=True)
+    known = read_json(paths.SNAP_ICONS) if os.path.exists(paths.SNAP_ICONS) else {}
+    if any(known.get(k) != v for k, v in snaps.items()):
+        write_json(paths.SNAP_ICONS, {**known, **snaps})
+    for pack, theme in pairs:
+        root = os.path.join(paths.ICONS, theme)
+        top = os.path.join(root, f"{N}x{N}", "apps")
+        missing = sorted(n for n in apps if not os.path.exists(os.path.join(top, n + ".png")))
+        made = 0
+        if missing and os.path.exists(os.path.join(root, "index.theme")):
+            style = load_style(pack)
+            for name in missing:
+                try:
+                    img = render_app(style, name, apps[name])
+                except (Exception, SystemExit) as e:        # one odd picture must not stop the rest
+                    print(f"{theme}: {name}: {e}")
+                    continue
+                if img is not None:
+                    bt.save_sizes(img, theme, "apps", name)
+                    made += 1
+            if made:
+                subprocess.run(["gtk-update-icon-cache", "-f", "-q", "-t", root], capture_output=True)
+            sys.path.pop(0)                                  # load_style put the pack's icons folder first
+        print(f"{theme}: new app icons: {made}", flush=True)
 
 
 def preview(pack, out):
@@ -163,6 +195,8 @@ def main(a):
         preview(a[1], a[2])
     elif len(a) == 2 and a[0] == "smoke":
         smoke(a[1])
+    elif len(a) >= 3 and len(a) % 2 == 1 and a[0] == "update":
+        update(list(zip(a[1::2], a[2::2])))
     else:
         print(__doc__)
         return 1

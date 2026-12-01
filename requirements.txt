@@ -1,8 +1,7 @@
-# Drawing libraries for icon sets and wallpaper renderers.  Installed by "animated-wallpaper setup"
-# into the app's own environment (data folder, venv/); everything else comes from Ubuntu packages
-# (see packaging/control).
-numpy==2.5.5
-scipy==1.18.1
+# Drawing libraries the distributions do not package.  Installed by "animated-wallpaper setup" into the
+# app's own environment (data folder, venv/), which also sees the system's packages: numpy, scipy,
+# Pillow and GTK's Python bindings come from the distribution (built for it and its CPUs; see the
+# package dependencies).  The installer brings these as wheels for Python 3.12 to 3.15.
 skia-python==144.1
 moderngl==5.13.0
 glcontext==3.1.0

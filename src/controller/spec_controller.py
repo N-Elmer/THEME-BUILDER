@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 
+from src.files import read_text
 from src import paths
 from src.model.build import DEFAULT_SPEC
 
@@ -24,7 +25,7 @@ class SpecController:
         path = paths.USER_SPEC if os.path.exists(paths.USER_SPEC) else \
             (DEFAULT_SPEC if os.path.exists(DEFAULT_SPEC) else None)
         try:
-            text = open(path, encoding="utf-8", errors="replace").read() if path else ""
+            text = read_text(path, encoding="utf-8", errors="replace") if path else ""
         except OSError as e:
             text, path = "", None
             self.window.toast(f"Could not read the spec: {e}")

@@ -6,6 +6,7 @@ import re
 
 from src import paths
 from src.controller.tasks import later, run_async
+from src.model.desktop import DESKTOP
 from src.model.player import PLAYER
 from src.model.session import DOCK, DOCK_EXTENSION, LOGIN
 from src.model.settings import SETTINGS
@@ -26,6 +27,7 @@ class SettingsController:
 
     def attach(self, view) -> None:
         self.view = view
+        view.show_features(DESKTOP.features, DESKTOP.label)
 
     # ---------------------------------------------------------------- showing state
     def themes_changed(self) -> None:
@@ -37,19 +39,24 @@ class SettingsController:
         """full: also the slow parts (each runs in the background and fills in when it answers)"""
         self.view.show_scene(WALLPAPER.current())
         self.view.show_link(bool(SETTINGS.get("link_theme")))
+        self.view.show_auto_icons(bool(SETTINGS.get("auto_icons")))
         st = PLAYER.status()
         self.view.show_playback(st[0] if st else None)
         self.view.show_watcher(bool(watcher_service.running_pid()))
-        self.view.show_dock(DOCK_EXTENSION in self.app.shell_settings.get_strv("enabled-extensions"))
+        if self.app.shell_settings:
+            self.view.show_dock(DOCK_EXTENSION in self.app.shell_settings.get_strv("enabled-extensions"))
         self.view.show_autostart(LOGIN.enabled())
-        if full:
+        if full and "live-colours" in DESKTOP.features:
             self.refresh_live()
-            run_async(paths.command("theme", "status"), self._got_status)
+            self.refresh_status()
             self.view.show_decoder("cpu" if PLAYER.state().get("decoder") == "cpu" else "gpu")
             if "decoder" not in self.tasks.busy:
                 self.view.show_decoder_status("checking…")
                 run_async(paths.command("decoder", "status"),
                           lambda _ok, out: self.view.show_decoder_status(out or "unknown"))
+
+    def refresh_status(self) -> None:
+        run_async(paths.command("theme", "status"), self._got_status)
 
     def _got_status(self, _ok: bool, out: str) -> None:
         self.status_text = out or ""
@@ -62,6 +69,7 @@ class SettingsController:
         ids = {t["id"] for t in self.app.themes}
         icons = re.search(r"icons: (\S+)", out)
         by_icons = {t.get("icons"): t["id"] for t in self.app.themes if t.get("icons")}
+        self.app.set_active(profile if profile in ids else None)
         self.view.show_desktop(profile if profile in ids else ("default" if "default" in profile else None),
                                by_icons.get(icons.group(1) if icons else "", "default") if out else None,
                                out.replace(" | ", "\n"))
@@ -138,6 +146,22 @@ class SettingsController:
 
     def pick_icons(self, theme_id: str) -> None:
         self.job("icons", paths.command("theme", "icons", theme_id), f"Icons: {self.app.theme_name(theme_id)}")
+
+    def set_auto_icons(self, on: bool) -> None:
+        SETTINGS.save(auto_icons=on)
+        self.window.toast("Apps installed later get theme icons automatically" if on
+                          else "Icons for new apps: only with Update now")
+
+    def update_icons(self) -> None:
+        """draw the icons of apps installed since the themes were built (pack update-icons)"""
+        def done(ok: bool, out: str) -> None:
+            self.view.show_icons_busy(False)
+            last = out.strip().splitlines()[-1] if out and out.strip() else ""
+            self.window.toast(last if ok and last else f"Failed: {last}" if last else "Icons updated")
+            self.app.refresh(full=True)
+
+        if self.tasks.run("icons-update", paths.command("pack", "update-icons"), done):
+            self.view.show_icons_busy(True)
 
     def set_dock(self, on: bool) -> None:
         note = DOCK.set(on)

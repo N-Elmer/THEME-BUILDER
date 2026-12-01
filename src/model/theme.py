@@ -8,11 +8,11 @@ Standard library only: this module is imported by every front-end.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from dataclasses import dataclass, field
 
+from src.files import read_json, read_text
 from src import paths
 
 SCHEMA = 1
@@ -49,6 +49,31 @@ def gtk_theme(accent: str, scheme: str = "dark") -> str:
     return "Yaru" + ("" if accent == "default" else "-" + accent) + ("-dark" if scheme == "dark" else "")
 
 
+# icon themes the app's icon sets build on, best first: Ubuntu's Yaru, then the theme each desktop ships
+# (GNOME: Adwaita, KDE: Breeze, XFCE on Debian: Adwaita, elementary: elementary), then hicolor
+BASE_ICONS = ["Yaru", "Adwaita", "breeze", "breeze-dark", "elementary-xfce", "Papirus", "hicolor"]
+ICON_DIRS = [os.path.expanduser("~/.local/share/icons"), os.path.expanduser("~/.icons"), "/usr/local/share/icons",
+             "/usr/share/icons"]
+
+
+def icon_theme_exists(name: str) -> bool:
+    return any(os.path.isfile(os.path.join(d, name, "index.theme")) for d in ICON_DIRS)
+
+
+def icon_inherits(accent: str, scheme: str = "dark") -> list[str]:
+    """the icon themes a theme's icon set falls back on, for icons it does not draw (toolbar and
+    symbolic icons): the Yaru variant of its accent where Yaru exists, else the desktop's own theme"""
+    yaru = gtk_theme(accent, scheme)
+    wanted = [yaru, "Yaru-dark" if scheme == "dark" else "Yaru"] + BASE_ICONS
+    found = [n for n in dict.fromkeys(wanted) if n == "hicolor" or icon_theme_exists(n)]
+    return found or ["hicolor"]
+
+
+def source_icon_theme() -> str:
+    """the icon theme the app's icons are drawn from (its artwork is recoloured into each theme)"""
+    return next((n for n in ["Yaru-blue"] + BASE_ICONS if icon_theme_exists(n)), "hicolor")
+
+
 def desktop_name(theme_id: str) -> str:
     """the name of a theme's GNOME Shell theme and icon set"""
     return "AWT-" + theme_id
@@ -77,7 +102,7 @@ class Theme:
         checks live in model/validation.py."""
         path = os.path.join(pack_dir, "theme.json")
         try:
-            m = json.load(open(path))
+            m = read_json(path)
         except (OSError, ValueError) as e:
             raise ValueError(f"cannot read {path}: {e}")
         if not isinstance(m, dict):
@@ -123,7 +148,7 @@ class Theme:
 
 def installing(theme_id: str) -> bool:
     try:
-        pid = int(open(paths.install_lock(theme_id)).read().strip())
+        pid = int(read_text(paths.install_lock(theme_id)).strip())
         os.kill(pid, 0)
         return True
     except (OSError, ValueError):

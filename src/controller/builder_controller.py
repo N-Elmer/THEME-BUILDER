@@ -10,7 +10,7 @@ import tempfile
 
 from src import paths
 from src.controller.tasks import later
-from src.model import build as builds
+from src.model import assistant, build as builds
 from src.model.build import ENGINES, Build
 from src.model.environment import ENVIRONMENT
 from src.model.theme import LIBRARY, installing
@@ -21,6 +21,7 @@ class BuilderController:
         self.app, self.window, self.tasks = app, app.window, app.tasks
         self.view = None
         self.engines: list[str] = []
+        self.ai: dict = {"engine": None, "model": "", "effort": "", "flags": ""}   # what AI sessions run
         self._shown = None              # what the lists were last drawn from
 
     def attach(self, view) -> None:
@@ -37,14 +38,15 @@ class BuilderController:
         states = [b.state(library, sessions) for b in Build.all()]
         busy_ids = [tid for tid in library if installing(tid)]
         self.engines = builds.engines()
-        shown = json.dumps([themes, states, busy_ids, self.engines, sorted(self.tasks.busy & {"install", "fix"})],
-                           sort_keys=True)
+        self.ai = assistant.chosen(self.engines)
+        shown = json.dumps([themes, states, busy_ids, self.engines, self.ai,
+                            sorted(self.tasks.busy & {"install", "fix"})], sort_keys=True)
         if shown == self._shown:
             return
         self._shown = shown
         themes_changed = themes != self.app.themes
         self.app.themes, self.app.builds = themes, states
-        self.view.show_engines(self.engines, ENGINES)
+        self.view.show_assistant(assistant.describe(self.ai), bool(self.engines))
         self.view.show_builds(states, self.tasks.busy, bool(self.engines), ENGINES)
         self.view.show_themes(themes, busy_ids)
         self.form_changed()
@@ -94,21 +96,43 @@ class BuilderController:
             fh.write(text.strip() + "\n")
         return path
 
+    # ---------------------------------------------------------------- the AI assistant
+    def choose_assistant(self) -> None:
+        """the AI assistant window: engine, model, effort and extra flags"""
+        if not self.engines:
+            self.window.toast("No AI assistant available")
+            return
+
+        def save(choice: dict) -> None:
+            try:
+                self.ai = assistant.choose(choice["engine"], choice["model"], choice["effort"], choice["flags"])
+            except (OSError, ValueError) as e:
+                self.window.toast(f"Not saved: {e}")
+                return
+            self.window.toast("AI assistant: " + assistant.describe(self.ai))
+            self.redraw()
+
+        self.view.ask_assistant(assistant.catalog(self.engines), self.ai, save)
+
+    def _ai_argv(self) -> list[str]:
+        """the options that make a build command run the chosen engine, model and effort"""
+        return ["--engine", self.ai["engine"], "--model", self.ai["model"], "--effort", self.ai["effort"],
+                "--flags", self.ai["flags"]]
+
     def build(self) -> None:
         form = self.view.form()
-        if "build" in self.tasks.busy or not form["engine"]:
+        if "build" in self.tasks.busy or not self.ai.get("engine"):
             return
         prompt_file = self._temp_file("prompt-", form["prompt"])
         argv = paths.command("build", "--name", form["name"], "--image", form["image"], "--prompt-file",
-                             prompt_file, "--engine", form["engine"])
-        if form["flags"]:
-            argv += ["--flags", form["flags"]]
+                             prompt_file) + self._ai_argv()
+        engine = self.ai["engine"]
 
         def done(ok: bool, out: str) -> None:
             os.remove(prompt_file)
             lines = [line for line in (out or "").splitlines() if line.strip()]
             if ok:
-                self.window.toast(f"Building “{form['name']}” with {ENGINES[form['engine']]}: see the terminal window")
+                self.window.toast(f"Building “{form['name']}” with {ENGINES[engine]}: see the terminal window")
             else:
                 self.window.toast("Could not start the build: " + (lines[-1] if lines else "no message"))
             self.redraw()
@@ -167,11 +191,11 @@ class BuilderController:
         """Open an AI session in the build that finishes it, or fixes what validation (and, when given,
         the desktop check) reports."""
         name = self._name(build, "build")
-        if not self.engines:
+        if not self.engines or not self.ai.get("engine"):
             self.window.toast("No AI assistant available")
             return
-        engine = self._engine_for(build)
-        argv = paths.command("build", "--resume", str(build["dir"]), "--engine", engine)
+        engine = self.ai["engine"]
+        argv = paths.command("build", "--resume", str(build["dir"])) + self._ai_argv()
         problems = self._temp_file("check-", findings) if findings else None
         if problems:
             argv += ["--problems-file", problems]
@@ -186,11 +210,6 @@ class BuilderController:
 
         if not self.tasks.run("fix", argv, done):
             self.window.toast("An AI session is already being started")
-
-    def _engine_for(self, build: dict) -> str:
-        """the engine that built it when it is still installed, else the one chosen in the form"""
-        return build.get("engine") if build.get("engine") in self.engines else \
-            (self.view.form()["engine"] or self.engines[0])
 
     def _why_not_ai_edit(self, build: dict) -> str:
         if build.get("state") == "building":
@@ -230,15 +249,15 @@ class BuilderController:
         if why:
             self.window.toast(why)
             return
-        engine = self._engine_for(build)
+        engine = self.ai["engine"]
 
         def go(request: str) -> None:
             if self._why_not_ai_edit(build):
                 self.window.toast(self._why_not_ai_edit(build))
                 return
             request_file = self._temp_file("edit-", request)
-            argv = paths.command("build", "--edit", str(build["dir"]), "--request-file", request_file,
-                                 "--engine", engine)
+            argv = paths.command("build", "--edit", str(build["dir"]), "--request-file", request_file) + \
+                self._ai_argv()
 
             def done(ok: bool, out: str) -> None:
                 os.remove(request_file)
@@ -254,7 +273,8 @@ class BuilderController:
         self.window.ask_long_text(
             f"Edit “{name}” with AI",
             f"Describe what should change. {ENGINES.get(engine, engine)} makes the change in a terminal you can "
-            "watch, follows the Spec Sheet, then installs the theme again. Everything else stays as it is.",
+            "watch, follows the Spec Sheet, then installs the theme again. Everything else stays as it is.\n\n"
+            f"Runs: {assistant.describe(self.ai)} (change it under Build, AI assistant).",
             "For example: draw The Life's icon as a clear cross on a hill, not a blob",
             "Edit with AI", go)
 

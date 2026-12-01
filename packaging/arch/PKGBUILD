@@ -1,0 +1,22 @@
+# One package for the Arch family (Arch, Manjaro, EndeavourOS, ...), made from the staged tree by
+# packaging/build_installer.sh; install it with the universal installer.
+pkgname=animated-wallpaper
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Animated wallpapers with matching desktop themes, and a builder for new ones"
+arch=('@ARCH@')
+url="https://terraexploration.space"
+license=('MIT')
+depends=('glibc>=2.39' 'python>=3.12' 'python-gobject' 'python-pillow' 'python-numpy' 'python-scipy'
+         'gtk3' 'gtk4' 'libadwaita>=1.4'
+         'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'ffmpeg'
+         'glib2' 'xorg-xprop' 'xorg-xrandr' 'xdg-utils' 'gtk-update-icon-cache')
+options=('!debug' '!strip')
+install=animated-wallpaper.install
+source=("root.tar")
+sha256sums=('SKIP')
+noextract=('root.tar')
+
+package() {
+    tar -xf "$srcdir/root.tar" -C "$pkgdir"
+}

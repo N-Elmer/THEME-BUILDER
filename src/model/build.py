@@ -8,7 +8,6 @@ change that.  Nothing here grants it extra permissions.
 from __future__ import annotations
 
 import datetime
-import json
 import os
 import re
 import shlex
@@ -16,25 +15,43 @@ import shutil
 import subprocess
 
 from src import paths
+from src.files import read_bytes, read_json, read_text, same_file, write_json, write_text
+from src.model import assistant
+from src.model.assistant import ENGINE_BIN, ENGINES, engines
 from src.model.theme import LIBRARY
 from src.model.validation import validate
 
-ENGINES = {"claude": "Claude Code", "codex": "Codex"}
-# AWT_CLAUDE_BIN / AWT_CODEX_BIN: run this program instead of the one on PATH (a non-standard install
-# location; also how the launch path is tested without starting a real AI session)
-ENGINE_BIN = {e: os.environ.get(f"AWT_{e.upper()}_BIN") or e for e in ENGINES}
 _WRAPPERS = {"node", "MainThread", "bun", "deno"}       # CLIs that run inside a runtime
+PROMPT_FILES = ("PROMPT.txt", "FIX_PROMPT.txt", "EDIT_PROMPT.txt")     # one per kind of session
 DEFAULT_SPEC = os.path.join(paths.BUILDER_ASSETS, "THEME_SPEC.default.md")
 CLI_DIR = os.path.join(paths.APP_DIR, "bin")            # holds the "animated-wallpaper" command
 
 
+# terminal apps an AI session can run in: how each takes a title, a folder and a command
+TERMINALS = {
+    "gnome-terminal": lambda t, d, c: ["gnome-terminal", f"--title={t}", f"--working-directory={d}", "--", *c],
+    "ptyxis": lambda t, d, c: ["ptyxis", "--new-window", f"--working-directory={d}", "--", *c],
+    "kgx": lambda t, d, c: ["kgx", f"--title={t}", f"--working-directory={d}", "--", *c],
+    "konsole": lambda t, d, c: ["konsole", "--workdir", d, "-p", f"tabtitle={t}", "-e", *c],
+    "xfce4-terminal": lambda t, d, c: ["xfce4-terminal", f"--title={t}", f"--working-directory={d}", "-x", *c],
+    "x-terminal-emulator": lambda t, d, c: ["x-terminal-emulator", "-e", *c],
+}
+# each desktop's own terminal first
+PREFERRED = {"gnome": ["gnome-terminal", "ptyxis", "kgx"], "kde": ["konsole"], "xfce": ["xfce4-terminal"]}
+
+
+def terminal_command(title: str, folder: str, command: list[str], desktop: str | None = None) -> list[str] | None:
+    """argv that opens a terminal window in folder running command, or None when there is no terminal"""
+    from src.model.desktops import detect
+    order = PREFERRED.get(desktop or detect(), []) + list(TERMINALS)
+    for name in dict.fromkeys(order):
+        if shutil.which(name):
+            return TERMINALS[name](title, folder, command)
+    return None
+
+
 class BuildError(Exception):
     """A build operation that cannot go ahead; the message is for the user."""
-
-
-def engines() -> list[str]:
-    """the AI CLIs installed on this computer"""
-    return [e for e in ENGINES if shutil.which(ENGINE_BIN[e])]
 
 
 def spec_path() -> str:
@@ -65,16 +82,16 @@ def ai_sessions() -> dict[str, list[int]]:
         if not pid.isdigit():
             continue
         try:
-            comm = open(f"/proc/{pid}/comm").read().strip()
+            comm = read_text(f"/proc/{pid}/comm").strip()
             if comm not in ENGINES:
                 if comm not in _WRAPPERS:
                     continue
-                argv = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")[:2]
+                argv = read_bytes(f"/proc/{pid}/cmdline").split(b"\0")[:2]
                 if not any(os.path.basename(a.decode(errors="ignore")) in ENGINES for a in argv):
                     continue
             if os.stat(f"/proc/{pid}").st_uid != uid:
                 continue
-            argv = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+            argv = read_bytes(f"/proc/{pid}/cmdline").split(b"\0")
             if b"app-server" in argv:
                 # Codex's shared background server: started from whichever folder a session ran in and
                 # left running there afterwards, so it says nothing about a build being worked on
@@ -83,21 +100,6 @@ def ai_sessions() -> dict[str, list[int]]:
         except OSError:
             continue
     return out
-
-
-def _write_json(path: str, data: dict) -> None:
-    tmp = f"{path}.tmp-{os.getpid()}"
-    with open(tmp, "w") as fh:
-        json.dump(data, fh, indent=1)
-        fh.write("\n")
-    os.replace(tmp, path)
-
-
-def _same_file(a: str, b: str) -> bool:
-    try:
-        return open(a, "rb").read() == open(b, "rb").read()
-    except OSError:
-        return False
 
 
 def codex_args(user_flags: list[str]) -> list[str]:
@@ -165,10 +167,36 @@ class Build:
 
     def info(self) -> dict:
         try:
-            d = json.load(open(os.path.join(self.dir, "build.json")))
+            d = read_json(os.path.join(self.dir, "build.json"))
             return d if isinstance(d, dict) else {}
         except (OSError, ValueError):
             return {}
+
+    def _manifest_id(self, default: str = "") -> str:
+        """the id the pack's theme.json gives, or default"""
+        try:
+            m = read_json(self.manifest_path)
+            return str(m.get("id") or default) if isinstance(m, dict) else default
+        except (OSError, ValueError):
+            return default
+
+    def session_started(self) -> float:
+        """when the latest AI session was started: the time its prompt file was written (0 if never)"""
+        times = []
+        for f in PROMPT_FILES:
+            try:
+                times.append(os.path.getmtime(os.path.join(self.dir, f)))
+            except OSError:
+                pass
+        return max(times, default=0.0)
+
+    def reported(self) -> bool:
+        """True when the latest session has written (or updated) REPORT.md, i.e. it has finished its work.
+        An Edit or Fix session starts in a build that already has the report of an earlier session."""
+        try:
+            return os.path.getmtime(os.path.join(self.dir, "REPORT.md")) >= self.session_started()
+        except OSError:
+            return False
 
     def sessions(self, known: dict | None = None) -> list[int]:
         """PIDs of the AI sessions working in this build"""
@@ -176,30 +204,26 @@ class Build:
 
     def state(self, installed: dict | None = None, sessions: dict | None = None) -> dict:
         """What the build is doing right now, as the Settings app shows it:
-             building    an AI session is working in it and has not written its report yet
+             building    an AI session is working in it and has not written its report yet (a new
+                         build, Continue, Fix or Edit: the report must be newer than the session's prompt)
              stopped     no AI session and no pack: the session ended before a pack was made
              pack-ready  it holds a pack that is not the installed one
              installed   its pack is the one installed under that id"""
         b = self.info()
         installed = LIBRARY.themes() if installed is None else installed
         has = os.path.exists(self.manifest_path)
-        tid = b.get("id", "")
-        if has:
-            try:
-                tid = json.load(open(self.manifest_path)).get("id", tid)
-            except (ValueError, AttributeError):
-                pass
+        tid = self._manifest_id(b.get("id", "")) if has else b.get("id", "")
         session = bool(self.sessions(sessions))
         report = os.path.exists(os.path.join(self.dir, "REPORT.md"))
-        if session and not report:
+        if session and not self.reported():
             state = "building"
         elif has:
-            same = _same_file(self.manifest_path, os.path.join(paths.PACKS, tid, "theme.json"))
+            same = same_file(self.manifest_path, os.path.join(paths.PACKS, tid, "theme.json"))
             state = "installed" if tid in installed and same else "pack-ready"
         else:
             state = "stopped"
         return {"dir": self.dir, "id": tid, "name": b.get("name", ""), "created": b.get("created", ""),
-                "engine": b.get("engine", ""), "state": state, "session": session, "report": report, "pack": has}
+                "engine": b.get("engine", ""), "model": b.get("model", ""), "state": state, "session": session, "report": report, "pack": has}
 
     # ---------------------------------------------------------------- changing
     def delete(self) -> None:
@@ -221,7 +245,7 @@ class Build:
         old, m = b.get("name", ""), None
         if os.path.exists(self.manifest_path):
             try:
-                m = json.load(open(self.manifest_path))
+                m = read_json(self.manifest_path)
             except (OSError, ValueError) as e:
                 raise BuildError(f"cannot read the pack's theme.json: {e}")
         tid = (m or {}).get("id")
@@ -229,21 +253,21 @@ class Build:
         inst = os.path.join(paths.PACKS, tid, "theme.json") if theme else None
         if theme and theme.installing:
             raise BuildError("this theme is being installed right now: rename it when the install has finished")
-        same = bool(inst) and _same_file(self.manifest_path, inst)
+        same = bool(inst) and same_file(self.manifest_path, inst)
         b["name"], b["renamed"] = name, True
-        _write_json(os.path.join(self.dir, "build.json"), b)
+        write_json(os.path.join(self.dir, "build.json"), b)
         self._set_request_line("Name", name)
         if m is not None:
             m["name"] = name
-            _write_json(self.manifest_path, m)
+            write_json(self.manifest_path, m)
         if inst:
             if same:
                 shutil.copyfile(self.manifest_path, inst + ".tmp")
                 os.replace(inst + ".tmp", inst)
             else:                                  # the installed copy is another version of this pack: name only
-                im = json.load(open(inst))
+                im = read_json(inst)
                 im["name"] = name
-                _write_json(inst, im)
+                write_json(inst, im)
         return f"renamed '{old}' to '{name}'" + (" (build and installed theme)" if inst else " (build)")
 
     def apply_name(self) -> None:
@@ -251,28 +275,29 @@ class Build:
         it after the rename), the pack follows the build.  Called before validating and installing."""
         b = self.info()
         try:
-            m = json.load(open(self.manifest_path))
+            m = read_json(self.manifest_path)
         except (OSError, ValueError):
             return
         if b.get("renamed") and b.get("name") and isinstance(m, dict) and m.get("name") != b["name"]:
             m["name"] = b["name"]
-            _write_json(self.manifest_path, m)
+            write_json(self.manifest_path, m)
 
     def _set_request_line(self, key: str, value: str) -> None:
         req = os.path.join(self.dir, "REQUEST.md")
         try:
-            text = open(req).read()
+            text = read_text(req)
             new = re.sub(rf"(?m)^- {key}: .*$", lambda _m: f"- {key}: {value}", text, count=1)
             if new != text:
-                with open(req, "w") as fh:
-                    fh.write(new)
+                write_text(req, new)
         except OSError:
             pass
 
     # ---------------------------------------------------------------- AI sessions
     @classmethod
-    def create(cls, name: str, image: str, prompt: str, engine: str, flags: str = "", dry: bool = False) -> "Build":
-        """Make a workspace and open the AI session that builds the theme."""
+    def create(cls, name: str, image: str, prompt: str, engine: str, flags: str = "", dry: bool = False,
+               model: str = "", effort: str = "") -> "Build":
+        """Make a workspace and open the AI session that builds the theme.
+        model, effort: passed to the CLI; empty means the CLI's own setting."""
         if engine not in engines():
             raise BuildError(f"engine '{engine}' is not installed (installed: " + (", ".join(engines()) or "none") + ")")
         if not os.path.isfile(image):
@@ -288,23 +313,34 @@ class Build:
         ref = "reference" + (os.path.splitext(image)[1].lower() or ".png")
         shutil.copyfile(image, os.path.join(ws, ref))
         shutil.copyfile(spec_path(), os.path.join(ws, "THEME_SPEC.md"))
-        with open(os.path.join(ws, "REQUEST.md"), "w") as fh:
-            fh.write(f"# Theme request\n\n- Name: {name}\n- Id: {tid}\n- Reference picture: {ref}\n"
+        write_text(os.path.join(ws, "REQUEST.md"), (f"# Theme request\n\n- Name: {name}\n- Id: {tid}\n- Reference picture: {ref}\n"
                      f"- Program folder (APP in the spec): {paths.APP_DIR}\n"
                      f"- Data folder (DATA in the spec): {paths.DATA_DIR}\n\n"
-                     f"## What the user asked for\n\n{prompt.strip()}\n")
-        text = open(os.path.join(paths.BUILDER_ASSETS, "BUILD_PROMPT.md")).read().format(
+                     f"## What the user asked for\n\n{prompt.strip()}\n"))
+        text = read_text(os.path.join(paths.BUILDER_ASSETS, "BUILD_PROMPT.md")).format(
             reference=ref, id=tid, name=name, app=paths.APP_DIR)
-        with open(os.path.join(ws, "PROMPT.txt"), "w") as fh:
-            fh.write(text)
-        _write_json(os.path.join(ws, "build.json"), {"id": tid, "name": name, "engine": engine,
-                                                     "created": now.strftime("%Y-%m-%d %H:%M"), "flags": flags})
+        write_json(os.path.join(ws, "build.json"), {"id": tid, "name": name, "engine": engine, "model": model,
+                                                    "effort": effort, "created": now.strftime("%Y-%m-%d %H:%M"),
+                                                    "flags": flags})
         build = cls(ws)
-        build._launch(engine, flags, "PROMPT.txt", ref, f"Theme build: {name}", dry)
+        build._launch(engine, model, effort, flags, "PROMPT.txt", text, ref, f"Theme build: {name}", dry)
         return build
 
+    def _session_options(self, b: dict, engine, model, effort, flags) -> tuple[str, str, str, str]:
+        """engine, model, effort and flags for a later session.  None means: as this build was made
+        (the model, effort and flags only when it is the same engine), else the CLI's own setting."""
+        installed = engines()
+        engine = engine or (b.get("engine") if b.get("engine") in installed else (installed or [None])[0])
+        if engine not in installed:
+            raise BuildError("no AI assistant is installed (Claude Code or Codex)")
+        same = engine == b.get("engine")
+        model = (b.get("model", "") if same else "") if model is None else model
+        effort = (b.get("effort", "") if same else "") if effort is None else effort
+        flags = (b.get("flags", "") if same else "") if flags is None else flags
+        return engine, model, effort, flags
+
     def resume(self, engine: str | None = None, flags: str | None = None, findings: str = "",
-               dry: bool = False) -> str:
+               dry: bool = False, model: str | None = None, effort: str | None = None) -> str:
         """A second AI session in this build: finish it, or fix what validation (and the desktop check,
         passed in as findings) reports.  Returns the engine used."""
         if self.sessions():
@@ -312,11 +348,7 @@ class Build:
         b = self.info()
         if not b:
             raise BuildError("cannot read build.json")
-        installed = engines()
-        engine = engine or (b.get("engine") if b.get("engine") in installed else (installed or [None])[0])
-        if engine not in installed:
-            raise BuildError("no AI assistant is installed (Claude Code or Codex)")
-        flags = b.get("flags", "") if flags is None else flags
+        engine, model, effort, flags = self._session_options(b, engine, model, effort, flags)
         refs = sorted(f for f in os.listdir(self.dir) if f.startswith("reference."))
         if not refs:
             raise BuildError("the build's reference picture is missing")
@@ -348,21 +380,21 @@ class Build:
                          "(`animated-wallpaper theme check`) reported:\n\n```\n" + findings.strip() + "\n```\n\n"
                          "Fix every ERROR line in the pack. WARN, LIVE and REOPEN lines are about this computer's "
                          "session, not the pack: mention them in the report and do not work around them.")
-        text = open(os.path.join(paths.BUILDER_ASSETS, "FIX_PROMPT.md")).read().format(
+        text = read_text(os.path.join(paths.BUILDER_ASSETS, "FIX_PROMPT.md")).format(
             situation=situation, problems=problems, reference=refs[0], app=paths.APP_DIR)
         self._refresh_spec()
         if not dry:
             if b.get("id") != old_id:
                 self._set_request_line("Id", b["id"])
-            b.setdefault("resumed", []).append({"engine": engine,
+            b.setdefault("resumed", []).append({"engine": engine, "model": model, "effort": effort,
                                                 "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M")})
-            _write_json(os.path.join(self.dir, "build.json"), b)
-        with open(os.path.join(self.dir, "FIX_PROMPT.txt"), "w") as fh:
-            fh.write(text)
-        self._launch(engine, flags, "FIX_PROMPT.txt", refs[0], f"Theme fix: {b.get('name', '')}", dry)
+            write_json(os.path.join(self.dir, "build.json"), b)
+        self._launch(engine, model, effort, flags, "FIX_PROMPT.txt", text, refs[0],
+                     f"Theme fix: {b.get('name', '')}", dry)
         return engine
 
-    def edit(self, request: str, engine: str | None = None, flags: str | None = None, dry: bool = False) -> str:
+    def edit(self, request: str, engine: str | None = None, flags: str | None = None, dry: bool = False,
+             model: str | None = None, effort: str | None = None) -> str:
         """An AI session that makes the change the user describes to this build's finished pack, then
         validates and reinstalls it.  Returns the engine used."""
         if not request.strip():
@@ -374,31 +406,24 @@ class Build:
         b = self.info()
         if not b:
             raise BuildError("cannot read build.json")
-        installed = engines()
-        engine = engine or (b.get("engine") if b.get("engine") in installed else (installed or [None])[0])
-        if engine not in installed:
-            raise BuildError("no AI assistant is installed (Claude Code or Codex)")
-        flags = b.get("flags", "") if flags is None else flags
+        engine, model, effort, flags = self._session_options(b, engine, model, effort, flags)
         refs = sorted(f for f in os.listdir(self.dir) if f.startswith("reference."))
         if not refs:
             raise BuildError("the build's reference picture is missing")
-        try:
-            tid = json.load(open(self.manifest_path)).get("id", b.get("id", ""))
-        except (ValueError, AttributeError):
-            tid = b.get("id", "")
+        tid = self._manifest_id(b.get("id", ""))
         situation = (f"it is installed as the theme `{tid}`." if tid in LIBRARY.themes() and
-                     _same_file(self.manifest_path, os.path.join(paths.PACKS, tid, "theme.json"))
+                     same_file(self.manifest_path, os.path.join(paths.PACKS, tid, "theme.json"))
                      else "its pack is finished but is not the installed version of the theme.")
-        text = open(os.path.join(paths.BUILDER_ASSETS, "EDIT_PROMPT.md")).read().format(
+        text = read_text(os.path.join(paths.BUILDER_ASSETS, "EDIT_PROMPT.md")).format(
             situation=situation, request=request.strip(), reference=refs[0], app=paths.APP_DIR)
         self._refresh_spec()
         if not dry:
-            b.setdefault("edits", []).append({"engine": engine, "request": request.strip(),
+            b.setdefault("edits", []).append({"engine": engine, "model": model, "effort": effort,
+                                              "request": request.strip(),
                                               "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M")})
-            _write_json(os.path.join(self.dir, "build.json"), b)
-        with open(os.path.join(self.dir, "EDIT_PROMPT.txt"), "w") as fh:
-            fh.write(text)
-        self._launch(engine, flags, "EDIT_PROMPT.txt", refs[0], f"Theme edit: {b.get('name', '')}", dry)
+            write_json(os.path.join(self.dir, "build.json"), b)
+        self._launch(engine, model, effort, flags, "EDIT_PROMPT.txt", text, refs[0],
+                     f"Theme edit: {b.get('name', '')}", dry)
         return engine
 
     def _refresh_spec(self) -> None:
@@ -406,15 +431,26 @@ class Build:
         if os.path.exists(spec_path()):
             shutil.copyfile(spec_path(), os.path.join(self.dir, "THEME_SPEC.md"))
 
-    def _launch(self, engine: str, flags: str, prompt_file: str, ref: str, title: str, dry: bool) -> None:
-        """Open a terminal in the build folder running the AI CLI on the prompt file."""
-        cli, pf = shlex.quote(ENGINE_BIN[engine]), shlex.quote(prompt_file)
-        args = shlex.split(flags or "")
+    def launch_args(self, engine: str, model: str, effort: str, flags: str, ref: str) -> list[str]:
+        """the CLI's options for a session in this build (the prompt itself follows them)"""
+        try:
+            user = shlex.split(flags or "")
+        except ValueError as e:
+            raise BuildError(f"the extra CLI flags cannot be read: {e}")
+        # the chosen model and effort first: an option in the extra flags comes later and wins
+        args = assistant.session_args(engine, model, effort) + user
         if engine == "claude":
             # Claude Code works in the build folder; --add-dir lets it read the app's own files
-            args = ["--add-dir", paths.APP_DIR] + args
-        else:
-            args = codex_args(args) + ["-i", ref]
+            return ["--add-dir", paths.APP_DIR] + args
+        return codex_args(args) + ["-i", ref]
+
+    def _launch(self, engine: str, model: str, effort: str, flags: str, prompt_file: str, text: str, ref: str,
+                title: str, dry: bool) -> None:
+        """Write the prompt file (its time marks the start of the session, see reported()) and open a
+        terminal in the build folder running the AI CLI on it."""
+        args = self.launch_args(engine, model, effort, flags, ref)
+        write_text(os.path.join(self.dir, prompt_file), text)
+        cli, pf = shlex.quote(ENGINE_BIN[engine]), shlex.quote(prompt_file)
         # "--" ends the options: --add-dir (claude) and -i (codex) take several values and would
         # otherwise swallow the prompt
         cmd = f'{cli} {" ".join(shlex.quote(x) for x in args)} -- "$(cat {pf})"'
@@ -423,9 +459,8 @@ class Build:
                   'echo "[theme build session ended - you can close this window]"; exec bash')
         if dry:                                    # prepare the folder but do not start the AI
             return
-        term = shutil.which("gnome-terminal")
-        if not term:
-            raise BuildError("gnome-terminal is not installed")
-        subprocess.Popen([term, f"--title={title}", f"--working-directory={self.dir}", "--", "bash", "-lc", script],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        argv = terminal_command(title, self.dir, ["bash", "-lc", script])
+        if not argv:
+            raise BuildError("no terminal app was found (GNOME Terminal, Ptyxis, Console, Konsole or xfce4-terminal)")
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)

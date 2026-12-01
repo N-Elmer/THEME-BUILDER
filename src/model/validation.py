@@ -9,6 +9,7 @@ import re
 import subprocess
 
 from src import paths
+from src.model import screens
 from src.model.environment import ENVIRONMENT
 from src.model.theme import ACCENTS, GTK4_NAMES, ID_RE, LIBRARY, RESERVED_IDS, SCHEMA, TERMINAL_KEYS
 
@@ -93,12 +94,9 @@ class Report:
 
 
 def screen_size():
-    try:
-        out = subprocess.run(["xrandr", "--current"], capture_output=True, text=True, timeout=5).stdout
-        m = re.search(r" connected primary (\d+)x(\d+)", out) or re.search(r" connected (\d+)x(\d+)", out)
-        return (int(m.group(1)), int(m.group(2))) if m else None
-    except Exception:
-        return None
+    """the largest monitor's size, or None when no monitor can be read"""
+    found = screens.monitors()
+    return screens.largest_screen(found) if found else None
 
 
 def check_video(path, rep):
@@ -130,7 +128,8 @@ def check_video(path, rep):
     scr = screen_size()
     w, h = int(v.get("width", 0)), int(v.get("height", 0))
     if scr and (w, h) != scr:
-        rep.warn(f"wallpaper: {w}x{h} but the screen is {scr[0]}x{scr[1]}; render at the screen size (no scaling)")
+        rep.warn(f"wallpaper: {w}x{h} but the largest monitor is {scr[0]}x{scr[1]}; render at that size "
+                 "(animated-wallpaper pack render <pack> does it with the pack's own renderer)")
     if any(s.get("codec_type") == "audio" for s in info.get("streams", [])):
         rep.warn("wallpaper: has an audio track; remove it (-an)")
     size = os.path.getsize(path)

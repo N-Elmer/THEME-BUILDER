@@ -6,11 +6,16 @@ package "src.model (core library)" {
   class ThemeLibrary { +themes()\n+get(id)\n+accent_owners() }
   class Pack { dir\n+validate()\n+install()\n+new()\n+remove(id) }
   class Build { dir\n+state()\n+create()\n+resume()\n+edit()\n+rename()\n+delete() }
-  class Desktop { +apply(theme)\n+restore()\n+check()\n+current() }
+  abstract class Desktop { +apply(theme)\n+restore()\n+check()\n+current()\n+set_icons()\n+player_hosted() }
+  class GnomeDesktop
+  class KdeDesktop { +play(video)\n+pause() }
+  class XfceDesktop
+  class Gpu <<module>> { +gpus()\n+render_device() }
   class Wallpaper { +scenes()\n+current()\n+switch(id) }
   class PlayerControl { +status()\n+set_video()\n+watch_pause()\n+user_pause() }
   class Settings { +load()\n+save() }
   class RenderEnvironment { +ready()\n+setup() }
+  class Assistant <<module>> { +engines()\n+models(engine)\n+chosen()\n+choose()\n+session_args() }
 }
 package "src.service" {
   class Player <<GTK application>>
@@ -30,6 +35,10 @@ package "src.view" {
 }
 
 ThemeLibrary o-- Theme
+Desktop <|-- GnomeDesktop
+Desktop <|-- KdeDesktop
+Desktop <|-- XfceDesktop
+PlayerControl ..> Desktop : Plasma plays the video
 Pack ..> Theme
 Pack ..> Desktop
 Pack ..> Wallpaper
@@ -37,6 +46,7 @@ Build ..> ThemeLibrary
 Wallpaper ..> PlayerControl
 Wallpaper ..> Desktop
 PlayerControl ..> Player : commands
+PlayerControl ..> Gpu
 Watcher ..> PlayerControl
 AppController *-- SettingsController
 AppController *-- BuilderController
@@ -51,4 +61,6 @@ SettingsController ..> Wallpaper
 SettingsController ..> PlayerControl
 BuilderController ..> Build
 BuilderController ..> ThemeLibrary
+BuilderController ..> Assistant
+Build ..> Assistant
 @enduml

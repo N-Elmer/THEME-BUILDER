@@ -2,44 +2,87 @@
 
 A TERRA-X project (https://terraexploration.space), MIT License.
 
-Animated wallpapers for GNOME with a desktop that matches them everywhere: top bar, menus, dock,
-app windows, terminal, and every app and folder icon. The built-in **Theme Builder** turns a
-picture and a short description into a complete new theme with the help of an AI command line
-assistant (Claude Code or Codex) that you have installed and signed in to.
+Animated wallpapers for Linux desktops, with a desktop that matches them everywhere: top bar or
+panel, menus, dock, app windows, terminal, and every app and folder icon. The built-in **Theme
+Builder** turns a picture and a short description into a complete new theme with the help of an AI
+command line assistant (Claude Code or Codex) that you have installed and signed in to.
 
-Built for Ubuntu 24.04 with GNOME 46 on X11 and an Intel GPU. Other setups are on the list in
+| Desktop | How the look is applied | The wallpaper |
+|---|---|---|
+| **GNOME** (the reference; Ubuntu 24.04, GNOME 46) | shell theme, live app colours, dock, GNOME Terminal, icons | the app's player (X11; Wayland through Xwayland) |
+| **KDE Plasma 6** | a colour scheme made from the theme (apps, panels, title bars), Konsole, icons | a Plasma wallpaper plug-in (X11 and Wayland; needs Qt Multimedia for QML) |
+| **XFCE** | live GTK3 colours (apps and panel), an xfwm4 window frame theme, xfce4-terminal, icons | the app's player (X11) |
+
+Packs are made for GNOME; KDE and XFCE get their looks computed from the same colours, so every theme
+works on all three. Video decodes on the GPU: VA-API on Intel and AMD, NVDEC on NVIDIA. Tested on
+Ubuntu 24.04 (GNOME, X11, Intel and NVIDIA), and in containers on Debian 13 with KDE Plasma and XFCE;
+the installer is tested in containers of every supported family. What is still open is in
 [todo.txt](todo.txt).
 
 ## What it does
 
-- **Plays a looping video as the desktop background**, decoded on the GPU, with a seamless loop.
-  It pauses behind opaque maximised or fullscreen windows, while the screen is locked, and after
-  three idle minutes on battery.
+- **Plays a looping video as the desktop background**, decoded on the GPU, with a seamless loop, on
+  every monitor. A video whose shape differs from a monitor's fills it and is trimmed evenly, never
+  stretched. Each monitor pauses on its own behind an opaque maximised or fullscreen window; all of
+  them pause while the screen is locked, and after three idle minutes on battery.
 - **Applies a matching desktop theme** with each wallpaper, and restores your original settings on
   request.
 - **Builds new themes.** Give it a picture, a name and a prompt; an AI session follows the spec sheet
   (`assets/builder/THEME_SPEC.default.md`, editable in the app) and produces a theme pack that the
   app validates and installs. A finished build can be renamed or changed later with Edit, which
-  opens an AI session that makes the change you describe and installs the theme again.
+  opens an AI session that makes the change you describe and installs the theme again. Under
+  **AI assistant** you choose the engine (Claude Code or Codex), its model and its effort level; each
+  engine remembers its own choice, and "Default" leaves it to the CLI's own settings.
 
 The app ships no themes: every theme is built from your own picture.
 
 ## Install
 
-Build the package and install it:
+One installer for every supported Linux, one file per processor architecture:
 
 ```
-packaging/build_deb.sh
-sudo apt install ./dist/animated-wallpaper_1.0.5_amd64.deb
+sh animated-wallpaper-1.0.7-linux-x86_64.run           # detects, recommends, asks, installs
+sh animated-wallpaper-1.0.7-linux-x86_64.run --check   # only shows what it found and whether it is supported
 ```
 
-Then open **Animated Wallpaper** from the app grid. On first start the window offers one setup step:
-it downloads the drawing libraries (about 150 MB, into your data folder). Then build your first theme
-in the Theme Builder. If an earlier version of this app is found (`~/.local/share/animated-wallpaper`), it offers to
-bring your themes and settings over instead.
+It finds the distribution family, the desktop and session, the processor, memory and graphics cards,
+recommends a setup (or lets you choose the desktop yourself), and installs the package of your
+family through your system's own package manager, together with what your desktop and graphics card
+need (for example Qt Multimedia on KDE, the User Themes extension on GNOME, VA-API drivers for
+hardware video decoding). On anything it does not support it stops and says why, before changing
+anything.
 
-To remove it: `sudo apt remove animated-wallpaper`, then delete `~/AnimatedWallpaper` if you no
-longer want your themes.
+| Supported | |
+|---|---|
+| Processors | x86_64 (any; the installer for it is built here), aarch64 (build the installer on an ARM machine) |
+| Debian family | Debian 13+, Ubuntu 24.04+, and the distributions built on them (Linux Mint 22+, Pop!_OS 24.04+, ...) |
+| Fedora family | Fedora 40+ |
+| Arch family | Arch, Manjaro, EndeavourOS, ... (kept up to date) |
+| Desktops | GNOME (X11 and Wayland), KDE Plasma 6 (X11 and Wayland), XFCE (X11) |
+
+The installer has no themes in it, and sets nothing up for your user: on first start the app installs
+its drawing libraries from the copies the installer brought (offline, under a minute). To remove it:
+`sh animated-wallpaper-1.0.7-linux-x86_64.run --uninstall` (or your package manager), then delete
+`~/AnimatedWallpaper` if you no longer want your themes.
+
+After installing, logging in again or rebooting, run `animated-wallpaper doctor`: it checks that
+everything came back on its own, and after you lock and unlock the screen once, that the wallpaper
+paused and resumed. On XFCE the desktop icons are hidden while the animated wallpaper plays (XFCE
+draws them in its own opaque desktop window). On Fedora, H.264 video uses the openh264 plug-in
+(Cisco's repository, on by default); hardware decoding drivers for it come from RPM Fusion.
+
+### Building the installer
+
+```
+packaging/build_installer.sh     # -> dist/animated-wallpaper-<version>-linux-<arch>.run (Docker)
+packaging/test_installer.sh      # installs it in fresh containers of each family, and checks refusals
+```
+
+The build makes one package per family from the same files (`packaging/debian`, `packaging/fedora`,
+`packaging/arch`): the GTK3 module is compiled on Ubuntu 24.04, the oldest supported system, for the
+baseline of the architecture (any x86-64, any ARMv8), so it runs on every supported system and
+processor. numpy, scipy and Pillow come from each distribution (built for it); only the libraries no
+distribution packages (skia-python, moderngl) are bundled, as wheels for Python 3.12 to 3.15.
 
 ## Where things are
 
@@ -47,7 +90,8 @@ longer want your themes.
 |---|---|
 | The program (code and bundled assets) | `/opt/animated-wallpaper` (this checkout while developing) |
 | Your data: installed themes, videos, builds, settings, logs | `~/AnimatedWallpaper` (`data/` in this checkout while developing) |
-| Icon sets and shell themes of installed themes | `~/.local/share/icons/AWT-<id>`, `~/.local/share/themes/AWT-<id>` (GNOME only looks there) |
+| Icon sets and shell themes of installed themes | `~/.local/share/icons/AWT-<id>`, `~/.local/share/themes/AWT-<id>` (GNOME shell theme, XFCE window frames) |
+| KDE colour schemes, Konsole schemes, the Plasma wallpaper plug-in | `~/.local/share/color-schemes`, `~/.local/share/konsole`, `~/.local/share/plasma/wallpapers` |
 | Login entry | `~/.config/autostart/animated-wallpaper.desktop` |
 
 `animated-wallpaper paths` prints the exact folders. All of them are decided in one file,
@@ -56,12 +100,27 @@ longer want your themes.
 ## Run from this checkout (development)
 
 ```
-python3 app.py setup            # once: the drawing libraries, into data/venv
-ANIMATED_WALLPAPER_INSTANCE=dev python3 app.py     # the Settings app, beside an installed copy
+scripts/dev-venv.sh             # once: venv with the system's GTK bindings and the drawing libraries
+. venv/bin/activate
+python app.py setup             # once: the app's own drawing environment, data/venv
+python app.py                   # the Settings app, beside an installed copy
+python -m unittest discover -v tests
 ```
 
-`ANIMATED_WALLPAPER_INSTANCE` gives the copy its own D-Bus names and runtime folder, so it does not
-talk to an installed app. Tests: `python3 -m unittest discover -v tests`.
+Activating `venv` sets `ANIMATED_WALLPAPER_INSTANCE=dev`, which gives the copy its own D-Bus names
+and runtime folder, so it does not talk to (or just raise the window of) an installed app. Its data
+folder is `data/` in the checkout, so it starts with no themes. It still shares the desktop with an
+installed copy: applying a theme, restoring defaults or switching the wallpaper from it changes the
+real desktop and starts a second wallpaper player.
+
+To try other desktops without touching yours, `scripts/containers/` has Debian 13 images with KDE
+Plasma and with XFCE, and `desktop-test.sh` runs one in a nested X server (Xephyr) on your screen with
+this checkout mounted read-only:
+
+```
+docker build -t awt-test/debian-xfce -f scripts/containers/debian-xfce.Dockerfile scripts/containers
+scripts/containers/desktop-test.sh awt-test/debian-xfce startxfce4 /tmp/xfce-home steps.sh
+```
 
 ## Command line
 
@@ -73,7 +132,11 @@ animated-wallpaper theme check          compare the desktop with the active them
 animated-wallpaper pack list            installed themes
 animated-wallpaper pack validate <dir>  check a theme pack
 animated-wallpaper pack install <dir>   install a theme pack
-animated-wallpaper player status        the wallpaper player
+animated-wallpaper pack render <dir>    render a pack's wallpaper again for this screen (its own renderer)
+animated-wallpaper player status        the wallpaper player (per monitor)
+animated-wallpaper decoder gpu|cpu      decode on the GPU that uses least power, or in software
+animated-wallpaper gpu                  the graphics cards, and which one renders wallpapers
+animated-wallpaper doctor               check that everything is in place
 animated-wallpaper help                 everything else
 ```
 
@@ -85,7 +148,9 @@ Layered: one core library, thin front-ends on top, drawing code as plain functio
 |---|---|
 | `app.py` | the single entry point; dispatches to a command (no command opens the Settings app) |
 | `src/paths.py` | every folder and file the app uses, decided in one place |
-| `src/model/` | the core library, object-oriented: `Theme`, `ThemeLibrary`, `Pack`, `Build`, `Desktop`, `Wallpaper`, `PlayerControl`, `Settings`. Every rule lives here |
+| `src/model/` | the core library, object-oriented: `Theme`, `ThemeLibrary`, `Pack`, `Build`, `Wallpaper`, `PlayerControl`, `Settings`, `assistant` (AI engine, model and effort), `gpu` and `screens`. Every rule lives here |
+| `src/model/desktops/` | one backend per desktop (`gnome`, `kde`, `xfce`) behind one interface; `derive.py` computes KDE and XFCE looks from a pack |
+| `src/files.py` | reading and writing the app's small files (every write is atomic) |
 | `src/view/` | the Settings app's GTK windows, pages and widgets. They show what they are given |
 | `src/controller/` | the Settings app's controllers: react to clicks, call the model, refresh the views |
 | `src/service/` | long-running processes: the wallpaper player and the pause watcher |
@@ -93,9 +158,11 @@ Layered: one core library, thin front-ends on top, drawing code as plain functio
 | `src/cli/` | command line front-ends, thin |
 | `assets/builder/` | the spec sheet, the AI prompts and the template a new pack starts from (a plain, working teal-glass pack) |
 | `assets/shell-extensions/`, `assets/gtk3-module/` | two GNOME Shell extensions and a small C module for live GTK3 colours |
-| `packaging/` | builds the `.deb` |
+| `assets/plasma-wallpaper/` | the KDE Plasma wallpaper plug-in that plays the video |
+| `packaging/` | the universal installer (`installer/`, `build_installer.sh`, `test_installer.sh`) and the family packages in it (`debian/`, `fedora/`, `arch/`) |
+| `scripts/` | development helpers: `dev-venv.sh`, and `containers/` (Debian KDE and XFCE desktops for testing) |
 | `tests/` | unit tests of the core library |
-| `design/` | the objective, the plan and the class diagram |
+| `design/` | the objective, the plan, the Windows/macOS port plan and the class diagram |
 
 A theme pack is a folder with a `theme.json`, a wallpaper video, shell CSS, GTK colours and an
 `icons/style.py`. The format is specified in the spec sheet; `assets/builder/template/` is a

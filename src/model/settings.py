@@ -5,15 +5,17 @@ from __future__ import annotations
 import json
 import os
 
+from src.files import read_json
 from src import paths
 
-DEFAULTS = {"link_theme": True}       # switching the wallpaper also applies its desktop theme
+DEFAULTS = {"link_theme": True,       # switching the wallpaper also applies its desktop theme
+            "auto_icons": True}       # apps installed later get icons from every theme (service/watcher.py)
 
 
 class Settings:
     def load(self) -> dict:
         try:
-            stored = json.load(open(paths.SETTINGS))
+            stored = read_json(paths.SETTINGS)
         except (OSError, ValueError):
             stored = {}
         return {**DEFAULTS, **(stored if isinstance(stored, dict) else {})}

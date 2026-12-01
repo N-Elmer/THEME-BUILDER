@@ -14,6 +14,7 @@ gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk     # noqa: E402
 
+from src.view.assistant_dialog import AssistantDialog                  # noqa: E402
 from src.view.widgets import Swatches, group, page_head, pill, row     # noqa: E402
 
 BUILD_STATES = {"building": ("building…", "status-off"), "pack-ready": ("pack ready", "status-on"),
@@ -25,7 +26,6 @@ class BuilderPage(Adw.PreferencesPage):
         super().__init__()
         self.on = on
         self.image = None
-        self.engines: list[str] = []
         head = page_head(self, "THEME BUILDER", "A picture and a few words in, a full animated theme out: "
                          "wallpaper, top bar, menus, dock, app colours, terminal and icons")
         self.notice = Gtk.Label(xalign=0, wrap=True, css_classes=["unsaved"], visible=False)
@@ -62,16 +62,9 @@ class BuilderPage(Adw.PreferencesPage):
         g.add(frame)
 
         g = group(self, "Build")
-        self.engine = Adw.ComboRow(title="AI engine", subtitle="Uses the account you are already signed in to")
-        self.engine.set_model(Gtk.StringList.new([]))
-        self.engine.connect("notify::selected", lambda *_: on.form_changed())
-        g.add(self.engine)
-        advanced = Adw.ExpanderRow(title="Advanced", expanded=False,
-                                   subtitle="The AI runs with your own CLI permission settings and asks before "
-                                            "acting, unless you pass flags here")
-        self.flags = Adw.EntryRow(title="Extra CLI flags")
-        advanced.add_row(self.flags)
-        g.add(advanced)
+        self.assistant_button = pill("Change…", on.choose_assistant,
+                                     tooltip_text="Choose the AI engine, its model and its effort level")
+        self.assistant_row = row(g, "AI assistant", "checking…", self.assistant_button)
         self.hint = Gtk.Label(css_classes=["status-off"], wrap=True, xalign=1, max_width_chars=34)
         self.build_button = Gtk.Button(label="Build theme", css_classes=["suggested-action"], valign=Gtk.Align.CENTER)
         self.build_button.connect("clicked", lambda *_: on.build())
@@ -86,27 +79,23 @@ class BuilderPage(Adw.PreferencesPage):
     # ---------------------------------------------------------------- the form
     def form(self) -> dict:
         buf = self.prompt.get_buffer()
-        engine = self.engines[min(self.engine.get_selected(), len(self.engines) - 1)] if self.engines else None
-        return {"image": self.image, "name": self.name.get_text().strip(), "engine": engine,
-                "prompt": buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False),
-                "flags": self.flags.get_text().strip()}
+        return {"image": self.image, "name": self.name.get_text().strip(),
+                "prompt": buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)}
 
     def show_form_state(self, hint: str, can_build: bool) -> None:
         self.placeholder.set_visible(not self.form()["prompt"])
         self.hint.set_label(hint)
         self.build_button.set_sensitive(can_build)
 
-    def show_engines(self, engines: list[str], names: dict[str, str]) -> None:
-        if engines == self.engines:
-            return
-        keep = self.form()["engine"]
-        self.engines = engines
-        self.engine.set_model(Gtk.StringList.new([names.get(e, e) for e in engines]))
-        if keep in engines:
-            self.engine.set_selected(engines.index(keep))
-        self.engine.set_sensitive(bool(engines))
-        self.engine.set_subtitle("Uses the account you are already signed in to" if engines else
-                                 "No AI assistant found: install Claude Code or Codex and sign in, then press refresh")
+    def show_assistant(self, summary: str, available: bool) -> None:
+        """the AI assistant row: what the next AI session runs (engine, model, effort)"""
+        self.assistant_row.set_subtitle(GLib.markup_escape_text(
+            summary if available else "No AI assistant found: install Claude Code or Codex and sign in, "
+                                      "then press refresh"))
+        self.assistant_button.set_sensitive(available)
+
+    def ask_assistant(self, catalog: dict, choice: dict, on_save) -> None:
+        AssistantDialog(self.get_root(), catalog, choice, on_save).present()
 
     def show_notice(self, text: str | None) -> None:
         self.notice.set_label(text or "")
@@ -164,7 +153,7 @@ class BuilderPage(Adw.PreferencesPage):
             state, session, has_pack = str(b.get("state") or "stopped"), bool(b.get("session")), bool(b.get("pack"))
             building = state == "building"
             name = str(b.get("name") or b.get("id") or os.path.basename(str(b["dir"]).rstrip("/")))
-            bits = [engine_names.get(str(b.get(k)), str(b.get(k))) for k in ("created", "engine") if b.get(k)]
+            bits = [engine_names.get(str(b.get(k)), str(b.get(k))) for k in ("created", "engine", "model") if b.get(k)]
             if state == "stopped":
                 bits.append("the AI session ended before a pack was made")
             elif session and not building:

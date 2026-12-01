@@ -1,26 +1,68 @@
 TODO
 
-Platform support (the app is built and tested for exactly this setup today)
-- [ ] Wayland sessions. The player puts a window on the X11 desktop layer and the pause watcher reads
-      the X11 window stack; neither exists on Wayland. Needs a different way to draw behind windows
-      (a GNOME Shell extension that hosts the video) and to find covered desktops.
-- [ ] GNOME versions other than 46 (the two shell extensions declare 45 and 46; the shell CSS
-      selectors follow GNOME 46).
-- [ ] Ubuntu releases other than 24.04, and other distributions. The themes rely on Ubuntu's Yaru
-      accents (libadwaita reloads its colours when the accent changes) and on Ubuntu Dock.
-- [ ] GPUs other than Intel. Decoding uses VA-API with a zero-copy path; AMD should work but is
-      untested, NVIDIA falls back to software decoding. Renderers read the GPU from GL_DEVICE.
-- [ ] More than one monitor: the player opens one window per monitor, never tested with two.
-- [ ] Screens of different sizes: a theme's video is rendered at one size and is stretched on others.
+Platform support
+- [~] Wayland sessions.
+      GNOME: done, partly verified.  The player runs through Xwayland (a desktop-type window, same
+      zero-copy decoding); the awt-session extension reports maximized/fullscreen windows, which X11
+      cannot see, and the pause watcher reads them.  Verified in a nested GNOME Shell 46: the report and
+      the pause decision.  Still to check on a real "Ubuntu" (Wayland) login: that the player's window
+      stays below every other window (the nested test cannot start Xwayland).  Run
+      animated-wallpaper doctor there.
+      KDE Plasma: done (the Plasma wallpaper plug-in works the same on X11 and Wayland; tested on X11).
+      XFCE: X11 only, as XFCE itself.
+- [~] GNOME versions other than 46.  The awt-session extension declares 45 to 49 (its API use is
+      guarded for 49), non-Ubuntu GNOME takes its shell base theme from GNOME's own resource file, and
+      GNOME 47+ gets the nearest system accent.  Untested on a real 47+ shell: the shell CSS selectors
+      of the template follow 46, and the dock-magnify extension still declares 45 and 46 only.
+- [x] Other distributions.  Without Yaru: GNOME's own shell theme as the base, Adwaita for GTK, icon
+      sets inheriting from the desktop's own theme (Adwaita, Breeze); without Ubuntu Dock its settings
+      are skipped.  One package per family (Debian, Fedora, Arch), shipped inside the universal installer
+      and tested in containers (packaging/test_installer.sh).  The GNOME look itself is not tested
+      outside Ubuntu.
+- [x] GPUs other than Intel.  Decoding: VA-API on Intel and AMD, NVDEC on NVIDIA (zero-copy both),
+      chosen automatically (the card that uses least power).  Renderers get the EGL device from
+      animated-wallpaper gpu render-env.  Tested: Intel VA-API, NVIDIA NVDEC.  AMD untested (no card).
+- [x] More than one monitor.  A window and pipeline per monitor, rebuilt when monitors change; each
+      monitor pauses on its own.  Tested with two simulated monitors in a nested X server; not yet
+      with two real monitors.
+- [x] Screens of different sizes.  The video fills each monitor at its own shape (trimmed, never
+      stretched); animated-wallpaper pack render <pack> renders it again at the screen's size.
+
+Availability and portability (decided 2026-11-27)
+- [~] Windows and macOS: design only for now (design/research/plan/windows-macos.md).  Next decision:
+      the Settings app on PySide6 first, or two UIs.
+- [x] Other desktops: KDE Plasma and XFCE, full themes (colours, panel, window frames, terminal,
+      icons, wallpaper), derived from every pack.  Tested in Debian 13 containers (scripts/containers).
+      On XFCE the desktop icons are hidden while the wallpaper plays (xfdesktop's window is opaque).
+- [x] Other distributions: Debian, Fedora, Arch (see above).
+
+Icons
+- [x] Apps installed after a theme get its icons: the pause watcher looks at the application folders
+      (one stat each, every 20 s); when they change and settle it runs  pack update-icons  at low
+      priority, which draws only the missing icons into every installed set and reloads the one on
+      screen.  Also once after login.  Settings > Desktop look > "Icons for new apps": a switch (on by
+      default; off = the watcher leaves icons alone) and "Update now".  CLI:  animated-wallpaper pack update-icons
 
 Before publishing
-- [ ] Keep wallpaper videos out of normal git history (Git LFS) if example themes are ever added.
+- [x] Wallpaper videos go through Git LFS (.gitattributes; a test keeps it so).
 
 Packaging
-- [ ] The drawing libraries are downloaded on first run (skia-python and moderngl are not packaged
-      by Ubuntu). Bundle wheels in the package for an offline install.
-- [ ] The package is built for amd64 only (one small compiled module).
+- [x] One universal installer per processor architecture (packaging/build_installer.sh): it detects
+      the family, desktop, session, processor, memory and graphics, recommends a setup or lets you
+      choose, refuses what is unsupported, and installs the family package with the system's package
+      manager plus desktop and graphics-driver extras.  Tested in containers (test_installer.sh).
+- [x] Distribution-level packages only: one .deb for the whole Debian family (no Ubuntu-specific one),
+      one .rpm for the Fedora family, one pacman package for the Arch family.
+- [x] Setting up needs no internet: the installer brings skia-python and moderngl as wheels for Python
+      3.12-3.15; numpy and scipy come from the distribution.
+- [x] Hardware: the GTK3 module is built for the architecture's baseline (any x86-64, any ARMv8) on
+      the oldest supported system; the installer reports the processor level, memory and hardware
+      video decoding, and installs the VA-API driver for the graphics card.
+- [ ] aarch64 installer: build it on an ARM machine (this one cannot emulate ARM).  moderngl and
+      glcontext have no ARM wheels: there they are built on first start (needs gcc and the GL headers).
 
-Verification still owed
-- [ ] A real log-out, log-in and reboot with the app installed from the package.
-- [ ] Lock and unlock while the wallpaper plays.
+Verification
+- [x] A real log-out, log-in and reboot with the app installed from the package (1.0.5, from the
+      logs of 2026-11-26/27).  For 1.0.7: install it, log in again, run animated-wallpaper doctor.
+- [x] Lock and unlock while the wallpaper plays (1.0.5, from the logs).  For 1.0.7: lock, unlock, run
+      animated-wallpaper doctor.

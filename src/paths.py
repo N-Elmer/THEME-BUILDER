@@ -64,8 +64,15 @@ STILLS = os.path.join(CACHE, "stills")
 OVERLAY_DIR = os.path.join(CACHE, "gtk4-overlay")         # per-accent colour files libadwaita loads
 GTK3_MODULE = os.path.join(APP_DIR, "assets", "gtk3-module", "libawt-live-css.so")
 
-RUNTIME = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}",
-                       "animated-wallpaper" + (f"-{INSTANCE}" if INSTANCE else ""))
+def _runtime_base() -> str:
+    """the session's runtime folder (XDG_RUNTIME_DIR); a private folder in /tmp when there is none"""
+    for d in (os.environ.get("XDG_RUNTIME_DIR"), f"/run/user/{os.getuid()}"):
+        if d and os.path.isdir(d) and os.access(d, os.W_OK):
+            return d
+    return os.path.join("/tmp", f"animated-wallpaper-runtime-{os.getuid()}")
+
+
+RUNTIME = os.path.join(_runtime_base(), "animated-wallpaper" + (f"-{INSTANCE}" if INSTANCE else ""))
 PLAYER_STATUS = os.path.join(RUNTIME, "player")
 SHELL_MARK = os.path.join(RUNTIME, "shell-env")
 

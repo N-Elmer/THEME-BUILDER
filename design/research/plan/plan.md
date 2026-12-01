@@ -10,7 +10,7 @@
 - [x] Project structure: core library (`src/model`), Settings app as views and controllers,
       services, drawing code, thin command line.
 - [x] All locations in `src/paths.py`; no path of one particular computer anywhere.
-- [x] Debian package (`packaging/build_deb.sh`).
+- [x] Debian package (1.0.0; since 1.0.6 one package per distribution family inside the universal installer, `packaging/build_installer.sh`).
 - [x] Migration from the pre-1.0 install (`animated-wallpaper migrate`).
 
 ## Next

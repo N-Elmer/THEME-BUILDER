@@ -15,6 +15,7 @@ from src.controller.builder_controller import BuilderController         # noqa: 
 from src.controller.settings_controller import SettingsController       # noqa: E402
 from src.controller.spec_controller import SpecController               # noqa: E402
 from src.controller.tasks import Tasks                                  # noqa: E402
+from src.model.desktop import DESKTOP                                   # noqa: E402
 from src.model.environment import ENVIRONMENT                           # noqa: E402
 from src.model.session import DOCK                                      # noqa: E402
 from src.view.builder_page import BuilderPage                           # noqa: E402
@@ -26,6 +27,13 @@ from src.view.window import MainWindow                                  # noqa: 
 MIGRATED = os.path.join(paths.STATE, "migrated")
 
 
+def settings(schema: str):
+    """Gio.Settings for a schema, or None when the schema is not installed"""
+    source = Gio.SettingsSchemaSource.get_default()
+    return Gio.Settings.new(schema) if source and source.lookup(schema, True) else None
+USER_THEME = "org.gnome.shell.extensions.user-theme"
+
+
 class AppController:
     """One per window.  Holds what the pages share: the themes and builds last read."""
 
@@ -35,8 +43,12 @@ class AppController:
         self.ticks = 0
         self.window = MainWindow(application, on_refresh=lambda: self.refresh(full=True), on_close=self.closing)
         self.tasks = Tasks(self.window)
-        self.shell_settings = Gio.Settings.new("org.gnome.shell")
-        self.interface = Gio.Settings.new("org.gnome.desktop.interface")
+        self.active: str | None = None             # id of the theme on the desktop (from "theme status")
+        # GNOME tells when its theme settings change; elsewhere the regular refresh notices it.  A schema
+        # that is not installed (GNOME Shell's, on another desktop) must not be opened: GLib aborts.
+        self.shell_settings = settings("org.gnome.shell")
+        self.interface = settings("org.gnome.desktop.interface")
+        self.user_theme = settings(USER_THEME)
         self.window.add_banner("setup", self.set_up)
         self.settings = SettingsController(self)
         self.window.add_banner("live", self.settings.live_colours)
@@ -50,8 +62,9 @@ class AppController:
         self.builder.attach(builder_page)          # reads themes and builds: fills self.themes
         self.spec.attach(spec_page)
         self.window.stack.connect("notify::visible-child-name", lambda *_: self.builder.refresh())
-        for key in ("gtk-theme", "icon-theme"):
-            self.interface.connect(f"changed::{key}", lambda *_: self.paint())
+        for source, key in ((self.interface, "gtk-theme"), (self.user_theme, "name")):
+            if source and DESKTOP.name == "gnome":
+                source.connect(f"changed::{key}", lambda *_: self.settings.refresh_status())
         self.themes_changed()
         try:
             if DOCK.sync():                        # the app was updated: the dock extension follows
@@ -70,9 +83,9 @@ class AppController:
         self.paint()
 
     def paint(self) -> None:
-        """this window in the active theme's colours (cleared when no theme of ours is active)"""
-        gtk, icons = self.interface.get_string("gtk-theme"), self.interface.get_string("icon-theme")
-        theme = next((t for t in self.themes if t.get("gtk_theme") == gtk and t.get("icons") == icons), None)
+        """this window in the active theme's colours (cleared when no theme of ours is active).  The active
+        theme is the one the desktop backend reports (Desktop.current); "Icon set only" does not change it."""
+        theme = next((t for t in self.themes if t["id"] == self.active), None)
         css = ""
         if theme and theme.get("gtk4"):
             colours = dict(theme["gtk4"])
@@ -81,10 +94,15 @@ class AppController:
             css += f"@define-color awt_line_color alpha({line}, 0.7);\n"
         self.window.paint_colours(css)
 
+    def set_active(self, theme_id: str | None) -> None:
+        if theme_id != self.active:
+            self.active = theme_id
+            self.paint()
+
     def refresh(self, full: bool) -> None:
         self.settings.refresh(full)
         if full:
-            self.builder.refresh()
+            self.builder.redraw()                  # also re-reads the AI CLIs' own default model and effort
             self.show_setup()
 
     def tick(self) -> bool:
@@ -130,11 +148,12 @@ class AppController:
             body = ("Your installed themes, builds, settings and the record of your original desktop settings are "
                     "copied into this app's data folder, the themes are installed again from their packs, and "
                     "the wallpaper restarts from here. The old folder is kept until you remove it "
-                    "(animated-wallpaper migrate --delete-old).\n\nNeeds the internet and takes a few minutes.")
+                    "(animated-wallpaper migrate --delete-old).\n\nTakes a few minutes.")
         else:
             heading, argv = "Finish setting up?", paths.command("setup")
-            body = ("The drawing libraries that build icon sets and wallpapers are downloaded into the app's data "
-                    "folder (about 150 MB). Takes a few minutes.")
+            body = ("The drawing libraries that build icon sets and wallpapers are installed into the app's data "
+                    "folder, from the app's own package (no download). Takes about a quarter of a minute; a copy "
+                    "of the app without them downloads them instead (about 65 MB).")
 
         def go() -> None:
             def done(ok: bool, out: str) -> None:

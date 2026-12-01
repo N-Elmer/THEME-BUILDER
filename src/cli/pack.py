@@ -5,8 +5,12 @@
     animated-wallpaper pack new <dir> --id <id> --name "<Name>" [--accent <accent>]   scaffold a pack
     animated-wallpaper pack validate <dir>          check a pack; exit code 0 = installable
     animated-wallpaper pack icons-preview <dir> <out.png>   contact sheet of the pack's icon set
+    animated-wallpaper pack render <dir> [--size WxH] [--gpu auto|fast|battery] [--fps N]
+                                                    render the pack's wallpaper again with its own renderer,
+                                                    for this computer's largest monitor (or the given size)
     animated-wallpaper pack install <dir>           validate, then install (icons, shell theme, colours, video)
     animated-wallpaper pack remove <id>             uninstall a theme
+    animated-wallpaper pack update-icons            draw icons for apps installed since the themes were built
     animated-wallpaper pack sync                    regenerate the per-accent app colour files
     animated-wallpaper pack builds [--json]         AI theme builds
     animated-wallpaper pack delete-build <dir>      delete a build folder (refused while its AI session is open)
@@ -19,6 +23,7 @@ The pack format is specified in assets/builder/THEME_SPEC.default.md.
 from __future__ import annotations
 
 import json
+import re
 
 from src.model import appcolors, build as builds
 from src.model.build import Build, BuildError
@@ -59,8 +64,17 @@ def main(args: list[str]) -> int:
             report, _manifest = Pack(rest[0]).validate()
             report.show()
             return 1 if report.errors else 0
+        elif cmd == "render" and rest and not rest[0].startswith("--"):
+            size = _option(rest, "--size")
+            if size and not re.match(r"^\d{2,5}x\d{2,5}$", size):
+                print("--size is WIDTHxHEIGHT, e.g. 1920x1080")
+                return 1
+            return Pack(rest[0]).render(tuple(int(v) for v in size.split("x")) if size else None,
+                                        _option(rest, "--gpu", "auto"), int(_option(rest, "--fps", "20")))
         elif cmd == "icons-preview" and len(rest) == 2:
             return Pack(rest[0]).icons_preview(rest[1])
+        elif cmd == "update-icons":
+            Pack.update_icons()
         elif cmd == "install" and rest:
             return Pack(rest[0]).install()
         elif cmd == "remove" and rest:

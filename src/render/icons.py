@@ -23,11 +23,13 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf, Gio, Gtk     # noqa: E402
 
+from src.files import read_text
 from src import paths                              # noqa: E402
+from src.model.theme import source_icon_theme    # noqa: E402
 
 SIZES = [16, 22, 24, 32, 48, 64, 96, 128, 256, 512]
 N = 512                                         # master render size
-BASE_ICON_THEME = "Yaru-blue"                   # where source artwork is read from
+BASE_ICON_THEME = source_icon_theme()           # where source artwork is read from (Yaru-blue on Ubuntu)
 SRC_THEME = Gtk.IconTheme.new()
 SRC_THEME.set_custom_theme(BASE_ICON_THEME)
 # the dock's "Show Apps" button asks for this name (Ubuntu Dock: view-app-grid-<session mode>-symbolic).
@@ -207,7 +209,9 @@ TILE_PLACES = {"user-trash": "user-trash-symbolic", "user-trash-full": "user-tra
 def app_icons():
     out, snaps = {}, {}
     try:                                    # a launcher pinned to the dock is drawn even when it is hidden
-        pinned = set(Gio.Settings.new("org.gnome.shell").get_strv("favorite-apps"))      # from the app grid
+        source = Gio.SettingsSchemaSource.get_default()     # (opening a schema that is missing aborts)
+        pinned = set(Gio.Settings.new("org.gnome.shell").get_strv("favorite-apps")) \
+            if source and source.lookup("org.gnome.shell", True) else set()               # from the app grid
     except Exception:
         pinned = set()
     for app in Gio.AppInfo.get_all():
@@ -216,11 +220,11 @@ def app_icons():
             continue
         icon = app.get_icon()
         fn = app.get_filename() or ""
-        if fn and "X-AWT-Managed=true" in open(fn, errors="ignore").read():
+        if fn and "X-AWT-Managed=true" in read_text(fn, errors="ignore"):
             sysfile = next((os.path.join(d, "applications", did) for d in
                             ["/var/lib/snapd/desktop", "/usr/local/share", "/usr/share", "/var/lib/flatpak/exports/share"]
                             if os.path.exists(os.path.join(d, "applications", did))), None)
-            m = re.search(r"(?m)^Icon=(.+)$", open(sysfile, errors="ignore").read()) if sysfile else None
+            m = re.search(r"(?m)^Icon=(.+)$", read_text(sysfile, errors="ignore")) if sysfile else None
             if m:                                   # our own override: theme the original icon it points away from
                 icon = Gio.FileIcon.new(Gio.File.new_for_path(m.group(1).strip())) if m.group(1).startswith("/") \
                     else Gio.ThemedIcon.new(m.group(1).strip())
