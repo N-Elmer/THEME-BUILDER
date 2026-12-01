@@ -4,7 +4,7 @@
 
 - [x] Own wallpaper player (GStreamer, VA-API, zero-copy to OpenGL); no dependency on another app.
 - [x] Themes as packs with one schema; no themes ship with the app.
-- [x] MIT License, TERRA-X; nothing proprietary in the app or its git history.
+- [x] MIT License, Elmer (N-Elmer); nothing proprietary in the app or its git history.
 - [x] Theme Builder: AI builds, validation, staged install, rename, delete, continue and fix with AI.
 - [x] Check of the live desktop against the active theme.
 - [x] Project structure: core library (`src/model`), Settings app as views and controllers,

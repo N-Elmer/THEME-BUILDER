@@ -3,8 +3,8 @@ Version: @VERSION@
 Section: gnome
 Priority: optional
 Architecture: @ARCH@
-Maintainer: TERRA-X <https://terraexploration.space>
-Homepage: https://terraexploration.space
+Maintainer: Elmer (N-Elmer) <https://github.com/N-Elmer>
+Homepage: https://github.com/N-Elmer/THEME-BUILDER
 Installed-Size: @SIZE@
 Depends: libc6 (>= 2.39), python3 (>= 3.12), python3-venv, python3-gi, python3-gi-cairo, python3-pil,
  python3-numpy, python3-scipy,
@@ -23,4 +23,4 @@ Description: Animated wallpapers with matching desktop themes, and a builder for
  them).  Install it with the universal installer, which also adds what your desktop and graphics
  card need.  No themes are included: each user builds theirs from their own pictures.
  .
- A TERRA-X project, MIT License.
+ A personal project by Elmer (N-Elmer, https://github.com/N-Elmer), MIT License.

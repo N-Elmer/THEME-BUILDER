@@ -8,7 +8,7 @@ Version:        @VERSION@
 Release:        1
 Summary:        Animated wallpapers with matching desktop themes, and a builder for new ones
 License:        MIT
-URL:            https://terraexploration.space
+URL:            https://github.com/N-Elmer/THEME-BUILDER
 Source0:        root.tar
 BuildArch:      @ARCH@
 

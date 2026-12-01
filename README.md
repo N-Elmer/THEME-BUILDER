@@ -1,6 +1,6 @@
 # Animated Wallpaper
 
-A TERRA-X project (https://terraexploration.space), MIT License.
+A personal project by Elmer ([N-Elmer](https://github.com/N-Elmer)), MIT License. Source: https://github.com/N-Elmer/THEME-BUILDER
 
 Animated wallpapers for Linux desktops, with a desktop that matches them everywhere: top bar or
 panel, menus, dock, app windows, terminal, and every app and folder icon. The built-in **Theme
@@ -170,5 +170,5 @@ working starting point.
 
 ## License
 
-MIT License, copyright TERRA-X: free to use, copy, modify, redistribute and sell, as long as the
-TERRA-X copyright notice and the license text stay with every copy. See LICENSE.txt and NOTICE.md.
+MIT License, copyright Elmer (N-Elmer, https://github.com/N-Elmer): free to use, copy, modify, redistribute and sell, as long as the
+copyright notice crediting Elmer (N-Elmer) and the license text stay with every copy. See LICENSE.txt and NOTICE.md.

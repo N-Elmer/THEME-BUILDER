@@ -1,8 +1,8 @@
 # Notices
 
-Animated Wallpaper is a TERRA-X project (https://terraexploration.space), released under the MIT
+Animated Wallpaper is a personal project by Elmer (N-Elmer, https://github.com/N-Elmer), released under the MIT
 License (see LICENSE.txt). You may use, copy, modify, redistribute and sell it; every copy or
-substantial part must keep the TERRA-X copyright notice and the license text.
+substantial part must keep the copyright notice crediting Elmer (N-Elmer) and the license text.
 
 ## What is in this repository
 

@@ -5,7 +5,7 @@ pkgver=@VERSION@
 pkgrel=1
 pkgdesc="Animated wallpapers with matching desktop themes, and a builder for new ones"
 arch=('@ARCH@')
-url="https://terraexploration.space"
+url="https://github.com/N-Elmer/THEME-BUILDER"
 license=('MIT')
 depends=('glibc>=2.39' 'python>=3.12' 'python-gobject' 'python-pillow' 'python-numpy' 'python-scipy'
          'gtk3' 'gtk4' 'libadwaita>=1.4'

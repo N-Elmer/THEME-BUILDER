@@ -1,7 +1,7 @@
 {
     "KPackageStructure": "Plasma/Wallpaper",
     "KPlugin": {
-        "Authors": [{"Name": "TERRA-X", "Website": "https://terraexploration.space"}],
+        "Authors": [{"Name": "Elmer (N-Elmer)", "Website": "https://github.com/N-Elmer"}],
         "Description": "Plays an Animated Wallpaper theme's video, paused when a window covers the screen",
         "Icon": "io.github.animatedwallpaper.ControlPanel",
         "Id": "io.github.animatedwallpaper",

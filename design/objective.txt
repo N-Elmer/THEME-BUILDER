@@ -20,7 +20,7 @@ Principles:
   any particular theme and ships no themes: every theme comes from the user's own picture.
 - Nothing proprietary: no third-party logos, trademarks, pictures or videos in the app or in the
   repository. Themes never put a company's or product's logo on the desktop.
-- Open source under the MIT License, credited to TERRA-X.
+- Open source under the MIT License, credited to Elmer (N-Elmer, https://github.com/N-Elmer).
 - The app changes only the user's own settings and files, records the originals first, and never
   needs administrator rights after it is installed.
 - An install is all or nothing: the desktop only ever sees a complete theme.
