@@ -87,6 +87,9 @@ GTK_CONFIG = os.path.join(HOME, ".config")                # gtk-3.0/gtk.css and 
 # the one file of our own outside DATA_DIR: the GTK3 module (assets/gtk3-module) is loaded into other
 # apps and can only know a fixed place
 GTK3_LIVE = os.path.join(HOME, ".config/animated-wallpaper/gtk3-live.css")
+# ls colours (model/dircolors.py): the shell reads them from here, and only when the user has none
+DIRCOLORS = os.path.join(HOME, ".dircolors")
+DIR_COLORS = os.path.join(HOME, ".dir_colors")            # the other name some distributions read
 
 LEGACY_DIR = os.path.join(HOME, ".local/share/animated-wallpaper")   # where the app lived before 1.0
 

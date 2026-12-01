@@ -284,6 +284,15 @@ def validate(pack, rep=None, deep=True):
         dim = [str(i) for i in list(range(1, 8)) + list(range(9, 16)) if contrast(rgb(pal[i]), bg) < 3]
         if dim:
             rep.warn("terminal: palette entries hard to read on the background (contrast < 3): " + ", ".join(dim))
+        # ls highlights some entries with palette[0] as text on a palette colour (30;41, 30;42, 30;43, 30;44)
+        on = {i: contrast(rgb(pal[0]), rgb(pal[i])) for i in range(1, 8)}
+        unreadable = [f"{i} ({c:.1f})" for i, c in on.items() if c < 3]
+        weak = [f"{i} ({c:.1f})" for i, c in on.items() if 3 <= c < 4.5]
+        if unreadable:
+            rep.err("terminal: palette[0] as text on these palette colours is unreadable (contrast < 3; ls uses it "
+                    "for highlighted entries): " + ", ".join(unreadable))
+        elif weak:
+            rep.warn("terminal: palette[0] as text on these palette colours is weak (aim for 4.5+): " + ", ".join(weak))
         if not (rgb(pal[1])[0] > rgb(pal[1])[1] + 0.15 and rgb(pal[1])[0] > rgb(pal[1])[2] + 0.15):
             rep.warn("terminal: palette[1] should stay clearly red (it marks errors)")
         rep.good(f"terminal: palette complete; text contrast {cr:.1f}")

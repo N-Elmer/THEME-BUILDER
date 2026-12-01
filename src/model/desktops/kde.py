@@ -21,6 +21,7 @@ import shutil
 import subprocess
 
 from src import paths
+from src.model import dircolors
 from src.files import read_bytes, read_text, write_text
 from src.model import derive
 from src.model.desktops.base import (Desktop, Originals, Report, check_icons, have, install_overrides,
@@ -205,6 +206,7 @@ class KdeDesktop(Desktop):
             change_icons("breeze-dark")
         change_icons(rec.icons)
         n = install_overrides()
+        dircolors.apply()                              # ls colours readable on the palette
         self.konsole(rec)
         print(f"desktop theme: {rec.id} (KDE: colours {rec.shell}, icons {rec.icons}, Konsole, "
               f"{n} launcher icons redirected)")
@@ -247,6 +249,7 @@ class KdeDesktop(Desktop):
                 _, profile, setting = key.split("|", 2)
                 kwrite(os.path.join(KONSOLE, profile), "Appearance", setting, value)
         remove_overrides()
+        dircolors.restore()
         print("desktop theme: restored your original settings")
 
     def set_icons(self, which, refresh=False):

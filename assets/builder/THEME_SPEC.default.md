@@ -717,7 +717,12 @@ Do not paint everything in one colour. Tools rely on the palette to tell things 
 green, blue and cyan family takes the theme's hues while red and yellow keep their meaning.
 
 Contrast: every palette colour except slot 0 must reach at least 4.5 against `background`
-(slot 8 at least 3). Remember the wallpaper shows through, so also check the text colour against
+(slot 8 at least 3). The palette is also used the other way round: `ls` highlights special
+entries (other-writable folders, setuid files and the like) as slot 0 text on a slot 1 to 7
+background, so slot 0 must reach at least 4.5 on each of colours 1 to 7 (`pack validate`
+refuses below 3). Keep slot 0 dark and colours 1 to 7 bright. While a theme is applied, the app
+writes a `~/.dircolors` that makes every `ls` highlight use slot 0 text (unless the user has their
+own `~/.dircolors`); do not try to work around `ls` colours in the pack. Remember the wallpaper shows through, so also check the text colour against
 the brightest region of your wallpaper darkened by the background at about 75 percent opacity.
 
 Reference palettes:

@@ -128,6 +128,16 @@ class ValidationTest(unittest.TestCase):
         for expected in ('"id"', '"accent"', "wallpaper", "terminal: foreground on background"):
             self.assertIn(expected, text)
 
+    def test_palette0_must_be_readable_on_the_ansi_colours(self):
+        pack = os.path.join(tests.DATA, "light-black")
+        shutil.rmtree(pack, ignore_errors=True)
+        shutil.copytree(SAMPLE, pack)
+        manifest = read_json(os.path.join(pack, "theme.json"))
+        manifest["terminal"]["palette"][0] = manifest["terminal"]["palette"][2]   # "black" = green
+        write_json(os.path.join(pack, "theme.json"), manifest)
+        report, _ = validate(pack, deep=False)
+        self.assertIn("palette[0] as text", "\n".join(report.errors))
+
     def test_scaffold(self):
         folder = os.path.join(tests.DATA, "scaffolded")
         shutil.rmtree(folder, ignore_errors=True)

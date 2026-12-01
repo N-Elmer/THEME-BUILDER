@@ -18,6 +18,7 @@ import shutil
 import subprocess
 
 from src import paths
+from src.model import dircolors
 from src.files import read_text, write_text
 from src.model import appcolors as A
 from src.model import derive
@@ -125,6 +126,7 @@ class XfceDesktop(Desktop):
             xset("xsettings", "/Net/IconThemeName", "Adwaita")
         xset("xsettings", "/Net/IconThemeName", rec.icons)
         n = install_overrides()
+        dircolors.apply()                              # ls colours readable on the palette
         # terminal
         for prop, value in derive.xfce_terminal(rec).items():
             xset(TERMINAL, "/" + prop, value)
@@ -163,6 +165,7 @@ class XfceDesktop(Desktop):
             if os.path.exists(dst + ".before-animated-wallpaper"):
                 shutil.move(dst + ".before-animated-wallpaper", dst)
         remove_overrides()
+        dircolors.restore()
         print("desktop theme: restored your original settings")
 
     def set_icons(self, which, refresh=False):

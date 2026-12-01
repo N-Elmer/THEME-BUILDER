@@ -90,6 +90,45 @@ class TerminalTest(unittest.TestCase):
             self.assertIsNone(build.terminal_command("T", "/w", ["sh"], "gnome"))
 
 
+class DircolorsTest(unittest.TestCase):
+    """ls's light-on-colour highlights get dark text; the user's own ~/.dircolors is never touched"""
+
+    def setUp(self):
+        from unittest import mock
+        from src import paths
+        self.home = tempfile.mkdtemp(prefix="dircolors-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        for name, f in (("DIRCOLORS", ".dircolors"), ("DIR_COLORS", ".dir_colors")):
+            p = mock.patch.object(paths, name, os.path.join(self.home, f))
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_written_readable_and_removed(self):
+        from src import paths
+        from src.model import dircolors
+        if not shutil.which("dircolors"):
+            self.skipTest("no dircolors")
+        self.assertTrue(dircolors.apply())
+        db = open(paths.DIRCOLORS).read().splitlines()
+        entry = {l.split()[0]: l.split()[1] for l in db if l and not l.startswith("#") and len(l.split()) > 1}
+        self.assertEqual((entry["OTHER_WRITABLE"], entry["STICKY"], entry["SETUID"]), ("30;42", "30;44", "30;41"))
+        self.assertEqual(entry["STICKY_OTHER_WRITABLE"], "30;42")                 # the rest stays as ls has it
+        self.assertTrue(dircolors.apply())                                       # repeatable
+        dircolors.restore()
+        self.assertFalse(os.path.exists(paths.DIRCOLORS))
+
+    def test_users_own_file_is_left_alone(self):
+        from src import paths
+        from src.model import dircolors
+        for own in (paths.DIRCOLORS, paths.DIR_COLORS):
+            with open(own, "w") as f:
+                f.write("DIR 01;35\n")
+            self.assertFalse(dircolors.apply())
+            dircolors.restore()
+            self.assertEqual(open(own).read(), "DIR 01;35\n")
+            os.remove(own)
+
+
 class GnomeTerminalColoursTest(unittest.TestCase):
     """A fresh Ubuntu profile has use-theme-colors=true, which hides every colour a theme writes"""
     T = {"background": "#04131a", "foreground": "#d3f4f7", "palette": ["#000000"] * 16,

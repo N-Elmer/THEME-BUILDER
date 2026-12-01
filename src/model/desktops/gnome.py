@@ -21,6 +21,7 @@ import subprocess
 import time
 
 from src import paths
+from src.model import dircolors
 from src.files import read_json, read_text, write_json, write_text
 from src.model import appcolors as A
 from src.model.desktops.base import (GTK3_LIVE, GTK3_MODULE, MARK, Desktop, Report, check_icons,
@@ -306,6 +307,7 @@ class GnomeDesktop(Desktop):
             gset(IFACE, "accent-color", f"'{nearest_accent(rec.gtk4_colors.get('accent_bg_color', ''))}'")
         term_apply(rec)
         n = install_overrides()
+        dircolors.apply()                              # ls colours readable on the palette
         print(f"desktop theme: {rec.id} (shell {p['shell']}, icons {p['icons']}, {n} launcher icons redirected)")
         return 0
 
@@ -333,6 +335,7 @@ class GnomeDesktop(Desktop):
         reload_gtk(g)                                 # let running apps drop our colours
         term_apply(None)
         remove_overrides()
+        dircolors.restore()
         print("desktop theme: restored your original settings")
 
     def set_icons(self, which, refresh=False):
