@@ -90,5 +90,35 @@ class TerminalTest(unittest.TestCase):
             self.assertIsNone(build.terminal_command("T", "/w", ["sh"], "gnome"))
 
 
+class GnomeTerminalColoursTest(unittest.TestCase):
+    """A fresh Ubuntu profile has use-theme-colors=true, which hides every colour a theme writes"""
+    T = {"background": "#04131a", "foreground": "#d3f4f7", "palette": ["#000000"] * 16,
+         "cursor_background": "#4cecf5", "cursor_foreground": "#04131a",
+         "highlight_background": "#1a9aa6", "highlight_foreground": "#eefeff"}
+
+    def test_theme_sets_every_key_and_turns_theme_colours_off(self):
+        from src.model.desktops import gnome
+        v = gnome.term_values(self.T)
+        self.assertEqual(set(v), set(gnome.TERM_KEYS))
+        self.assertEqual(v["use-theme-colors"], "false")
+
+    def test_apply_then_restore(self):
+        from unittest import mock
+        from src.model.desktops import gnome
+        prof = "/org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9/"
+        calls = []
+        run = lambda argv, **kw: calls.append(argv[1:]) or mock.Mock(stdout="", returncode=0)
+        original = {prof: {k: "" for k in gnome.TERM_KEYS}}                   # fresh profile: all defaults
+        rec = mock.Mock(terminal=self.T)
+        with mock.patch.object(gnome, "term_profiles", lambda: [prof]), \
+             mock.patch.object(gnome, "term_snapshot", lambda: original), \
+             mock.patch.object(gnome.subprocess, "run", run):
+            gnome.term_apply(rec)
+            self.assertIn(["write", prof + "use-theme-colors", "false"], calls)
+            calls.clear()
+            gnome.term_apply(None)
+            self.assertIn(["reset", prof + "use-theme-colors"], calls)        # back to your own setting
+
+
 if __name__ == "__main__":
     unittest.main()

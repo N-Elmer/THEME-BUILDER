@@ -88,16 +88,19 @@ def profile(rec):
 
 
 # GNOME Terminal: background tint, text colour, ANSI palette, cursor and selection follow the theme.
-# Your transparency setting is left alone.
-TERM_KEYS = ["background-color", "foreground-color", "palette", "cursor-colors-set", "cursor-background-color", "cursor-foreground-color",
-             "highlight-colors-set", "highlight-background-color", "highlight-foreground-color", "bold-color-same-as-fg"]
+# Your transparency setting is left alone.  use-theme-colors is true on a fresh install (the profile
+# then takes the GTK theme's colours and ignores every colour below), so a theme turns it off.
+TERM_KEYS = ["use-theme-colors", "background-color", "foreground-color", "palette", "cursor-colors-set",
+             "cursor-background-color", "cursor-foreground-color", "highlight-colors-set",
+             "highlight-background-color", "highlight-foreground-color", "bold-color-same-as-fg"]
 
 
 def term_values(t):
     if not t or len(t.get("palette", [])) != 16:
         return None
     q = lambda c: f"'{c}'"
-    return {"background-color": q(t["background"]), "foreground-color": q(t["foreground"]),
+    return {"use-theme-colors": "false",
+            "background-color": q(t["background"]), "foreground-color": q(t["foreground"]),
             "palette": "[" + ", ".join(q(c) for c in t["palette"]) + "]",
             "cursor-colors-set": "true", "cursor-background-color": q(t["cursor_background"]),
             "cursor-foreground-color": q(t["cursor_foreground"]), "highlight-colors-set": "true",
@@ -456,9 +459,12 @@ class GnomeDesktop(Desktop):
         # terminal
         tv, profs = term_values(rec.terminal), term_profiles()
         if tv and profs:
-            have = subprocess.run(["dconf", "read", profs[0] + "background-color"], capture_output=True,
-                                  text=True).stdout.strip()
-            if have.lower() != tv["background-color"].lower():
+            read = lambda k: subprocess.run(["dconf", "read", profs[0] + k], capture_output=True,
+                                            text=True).stdout.strip()
+            have = read("background-color")
+            if read("use-theme-colors") != "false":
+                bad("WARN", "terminal: it uses the system theme's colours, not the theme's (use-theme-colors is on)")
+            elif have.lower() != tv["background-color"].lower():
                 bad("WARN", f"terminal: its background is {have}, the theme uses {tv['background-color']}")
             else:
                 ok("terminal: colours set")
