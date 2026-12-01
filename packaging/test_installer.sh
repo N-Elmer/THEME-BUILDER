@@ -6,7 +6,7 @@
 # and desktops: it must refuse before changing anything.
 set -u
 cd "$(dirname "$(readlink -f "$0")")/.."
-RUN=${1:-$(ls dist/animated-wallpaper-*-linux-"$(uname -m)".run | tail -1)}
+RUN=${1:-$(ls dist/theme-builder-*-linux-"$(uname -m)".run | tail -1)}
 NAME=$(basename "$RUN")
 PASS=0 FAIL=0
 result() { if [ "$1" = 0 ]; then PASS=$((PASS + 1)); echo "   PASS  $2"; else FAIL=$((FAIL + 1)); echo "   FAIL  $2"; fi; }

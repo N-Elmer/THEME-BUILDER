@@ -1,7 +1,7 @@
 #!/bin/sh
 # Animated Wallpaper @VERSION@: the universal Linux installer (@ARCH@).
 #
-#   sh animated-wallpaper-@VERSION@-linux-@ARCH@.run            detect, recommend, ask, install
+#   sh theme-builder-@VERSION@-linux-@ARCH@.run                 detect, recommend, ask, install
 #   ... --check                     only show what was detected and whether it is supported
 #   ... --yes                       install the recommended setup without asking
 #   ... --desktop gnome|kde|xfce    install for this desktop (when none is running, e.g. over SSH)

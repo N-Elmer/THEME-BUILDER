@@ -41,8 +41,8 @@ The app ships no themes: every theme is built from your own picture.
 One installer for every supported Linux, one file per processor architecture:
 
 ```
-sh animated-wallpaper-1.0.7-linux-x86_64.run           # detects, recommends, asks, installs
-sh animated-wallpaper-1.0.7-linux-x86_64.run --check   # only shows what it found and whether it is supported
+sh theme-builder-<version>-linux-x86_64.run           # detects, recommends, asks, installs
+sh theme-builder-<version>-linux-x86_64.run --check   # only shows what it found and whether it is supported
 ```
 
 It finds the distribution family, the desktop and session, the processor, memory and graphics cards,
@@ -62,7 +62,7 @@ anything.
 
 The installer has no themes in it, and sets nothing up for your user: on first start the app installs
 its drawing libraries from the copies the installer brought (offline, under a minute). To remove it:
-`sh animated-wallpaper-1.0.7-linux-x86_64.run --uninstall` (or your package manager), then delete
+`sh theme-builder-<version>-linux-x86_64.run --uninstall` (or your package manager), then delete
 `~/AnimatedWallpaper` if you no longer want your themes.
 
 After installing, logging in again or rebooting, run `animated-wallpaper doctor`: it checks that
@@ -74,7 +74,7 @@ draws them in its own opaque desktop window). On Fedora, H.264 video uses the op
 ### Building the installer
 
 ```
-packaging/build_installer.sh     # -> dist/animated-wallpaper-<version>-linux-<arch>.run (Docker)
+packaging/build_installer.sh     # -> dist/theme-builder-<version>-linux-<arch>.run (Docker)
 packaging/test_installer.sh      # installs it in fresh containers of each family, and checks refusals
 ```
 

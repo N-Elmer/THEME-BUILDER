@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the universal Linux installer: dist/animated-wallpaper-<version>-linux-<arch>.run
+# Build the universal Linux installer: dist/theme-builder-<version>-linux-<arch>.run
 #   packaging/build_installer.sh
 #
 # One file per processor architecture (the one of this computer: x86_64, or aarch64 on an ARM one).
@@ -88,7 +88,7 @@ rm -rf "$BUILD/pip"
 echo "== putting the installer together"
 mkdir -p "$BUILD/payload"
 mv "$BUILD/packages" "$BUILD/wheels" "$BUILD/payload/"
-OUT=dist/animated-wallpaper-$VERSION-linux-$ARCH.run
+OUT=dist/theme-builder-$VERSION-linux-$ARCH.run
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@ARCH@/$ARCH/g" packaging/installer/installer.sh > "$OUT"
 tar -czf - -C "$BUILD/payload" . >> "$OUT"
 chmod 755 "$OUT"
