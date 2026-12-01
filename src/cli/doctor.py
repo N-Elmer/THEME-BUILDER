@@ -17,7 +17,7 @@ import re
 import subprocess
 import time
 
-from src import paths
+from src import __version__, paths
 from src.files import read_text
 from src.model import appcolors
 from src.model.desktop import DESKTOP
@@ -87,7 +87,7 @@ def main(args: list[str]) -> int:
         print(f"  TODO    {text}")
 
     since = session_started()
-    print(f"Animated Wallpaper: checking this {DESKTOP.label} session"
+    print(f"Animated Wallpaper {__version__}: checking this {DESKTOP.label} session"
           + (f" (logged in {time.strftime('%Y-%m-%d %H:%M', time.localtime(since))})" if since else ""))
 
     # the session itself

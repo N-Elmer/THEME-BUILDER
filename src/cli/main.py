@@ -21,7 +21,7 @@ USAGE = """Animated Wallpaper {version}
     animated-wallpaper migrate            bring over themes and settings from a pre-1.0 install
     animated-wallpaper doctor             check that everything is in place (after a log-in, reboot or lock)
     animated-wallpaper paths              show where the app keeps its things
-    animated-wallpaper version
+    animated-wallpaper version            show the app's version (also --version, -V)
 
 Add "help" after a command for its own options.
 """
@@ -50,7 +50,7 @@ COMMANDS = {
 
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "settings"
-    if cmd in ("version", "--version"):
+    if cmd in ("version", "--version", "-V"):
         print(__version__)
         return 0
     if cmd in ("help", "--help", "-h") or cmd not in COMMANDS:

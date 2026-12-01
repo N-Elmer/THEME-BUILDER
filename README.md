@@ -1,5 +1,7 @@
 # THEME 🏗️🖥️ BUILDER
 
+<p align="center"><img src="docs/banner.jpg" alt="THEME BUILDER: animated wallpapers with a desktop that matches them" width="100%"></p>
+
 A personal project by Elmer ([N-Elmer](https://github.com/N-Elmer)), MIT License. Source: https://github.com/N-Elmer/THEME-BUILDER
 
 Animated wallpapers for Linux desktops, with a desktop that matches them everywhere: top bar or
@@ -35,6 +37,13 @@ the installer is tested in containers of every supported family. What is still o
   engine remembers its own choice, and "Default" leaves it to the CLI's own settings.
 
 The app ships no themes: every theme is built from your own picture.
+
+## Demo
+
+An 80 second tour, recorded on a fresh Ubuntu 24.04 with two themes built for it, Hyperlane and
+Orbital: the matching desktop, a live switch with apps open, and the Theme Builder.
+
+<!-- the demo video goes on the next line (uploaded through GitHub's editor so it plays inline) -->
 
 ## Install
 
@@ -137,6 +146,7 @@ animated-wallpaper player status        the wallpaper player (per monitor)
 animated-wallpaper decoder gpu|cpu      decode on the GPU that uses least power, or in software
 animated-wallpaper gpu                  the graphics cards, and which one renders wallpapers
 animated-wallpaper doctor               check that everything is in place
+animated-wallpaper version              the app's version (also --version, -V)
 animated-wallpaper help                 everything else
 ```
 

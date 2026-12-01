@@ -43,6 +43,19 @@ class PathsTest(unittest.TestCase):
         self.assertEqual(paths.command("pack", "list")[1:], [paths.APP_ENTRY, "pack", "list"])
 
 
+class VersionTest(unittest.TestCase):
+    def test_every_spelling_prints_the_version(self):
+        import contextlib
+        import io
+        from src import __version__
+        from src.cli.main import main
+        for arg in ("version", "--version", "-V"):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main([arg]), 0)
+            self.assertEqual(out.getvalue().strip(), __version__)
+
+
 class ThemeTest(unittest.TestCase):
     def setUp(self):
         shutil.rmtree(paths.PACKS, ignore_errors=True)
