@@ -22,6 +22,6 @@ Thumbs.db
 .vscode/
 /venv/
 
-# Private, local-only instruction files: never committed
+# Local instructions for AI coding assistants: never committed or pushed.
 /CLAUDE.md
 /.github/copilot-instructions.md
