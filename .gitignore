@@ -21,3 +21,7 @@ __pycache__/
 Thumbs.db
 .vscode/
 /venv/
+
+# Private, local-only instruction files: never committed
+/CLAUDE.md
+/.github/copilot-instructions.md
