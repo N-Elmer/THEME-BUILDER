@@ -10,10 +10,11 @@ Platform support
       animated-wallpaper doctor there.
       KDE Plasma: done (the Plasma wallpaper plug-in works the same on X11 and Wayland; tested on X11).
       XFCE: X11 only, as XFCE itself.
-- [~] GNOME versions other than 46.  The awt-session extension declares 45 to 49 (its API use is
-      guarded for 49), non-Ubuntu GNOME takes its shell base theme from GNOME's own resource file, and
-      GNOME 47+ gets the nearest system accent.  Untested on a real 47+ shell: the shell CSS selectors
-      of the template follow 46, and the dock-magnify extension still declares 45 and 46 only.
+- [~] GNOME versions other than 46.  The awt-session extension declares 45 to 49, and its installed
+      copy also lists the running shell (so GNOME 50 and later keep it on), non-Ubuntu GNOME takes its
+      shell base theme from GNOME's own resource file, and GNOME 47+ gets the nearest system accent.
+      Still open: the shell CSS selectors of the template follow 46, and the dock-magnify extension
+      declares 45 and 46 only.
 - [x] Other distributions.  Without Yaru: GNOME's own shell theme as the base, Adwaita for GTK, icon
       sets inheriting from the desktop's own theme (Adwaita, Breeze); without Ubuntu Dock its settings
       are skipped.  One package per family (Debian, Fedora, Arch), shipped inside the universal installer
@@ -49,6 +50,21 @@ Terminal (1.0.8)
 - [x] ls highlights stay readable on every palette: while a theme is applied, ~/.dircolors (unless
       you have your own) draws other-writable, sticky and setuid entries as dark text on the colour;
       pack validate refuses a palette whose slot 0 is unreadable on colours 1 to 7.
+
+Ubuntu 26.04 (1.0.11)
+- [x] App window colours: libadwaita 1.9 renamed its colour files (defaults-* to default-*); the app
+      now finds the file by looking inside the library, and writes the theme's colours as the CSS
+      variables (--window-bg-color) widgets read since libadwaita 1.6, as well as @define-color.
+- [x] Ubuntu's libadwaita takes the Yaru accent from the system accent colour on GNOME 47+, not the GTK
+      theme name: a theme sets the accent-color that maps to its Yaru accent (orange for default,
+      pink for magenta ...); theme check reports a mismatch.
+- [x] Ptyxis (the default terminal since 25.10): a palette file per theme in
+      ~/.local/share/org.gnome.Ptyxis/palettes, every profile points at the active one and is
+      see-through dark (your GNOME Terminal transparency, else 80 % opacity); restored on theme default.
+- [x] Self-healing after an OS upgrade: at every log-in the watcher re-syncs the colour files, the
+      system accent and the terminal colours, so a renamed file or a new default terminal is picked up
+      without applying the theme again.
+- [ ] Verify on the real 26.04 login after installing 1.0.11: theme check all ok, Ptyxis themed.
 
 Before publishing
 - [x] Wallpaper videos go through Git LFS (.gitattributes; a test keeps it so).

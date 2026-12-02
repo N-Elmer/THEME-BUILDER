@@ -11,7 +11,7 @@ command line assistant (Claude Code or Codex) that you have installed and signed
 
 | Desktop | How the look is applied | The wallpaper |
 |---|---|---|
-| **GNOME** (the reference; Ubuntu 24.04, GNOME 46) | shell theme, live app colours, dock, GNOME Terminal, icons | the app's player (X11; Wayland through Xwayland) |
+| **GNOME** (the reference; Ubuntu 24.04 to 26.04, GNOME 46 to 50) | shell theme, live app colours, dock, GNOME Terminal and Ptyxis, icons | the app's player (X11; Wayland through Xwayland) |
 | **KDE Plasma 6** | a colour scheme made from the theme (apps, panels, title bars), Konsole, icons | a Plasma wallpaper plug-in (X11 and Wayland; needs Qt Multimedia for QML) |
 | **XFCE** | live GTK3 colours (apps and panel), an xfwm4 window frame theme, xfce4-terminal, icons | the app's player (X11) |
 

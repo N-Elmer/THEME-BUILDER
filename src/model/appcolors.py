@@ -2,10 +2,12 @@
 
 How it works
   Ubuntu's libadwaita keeps one colour file per accent inside the library
-  (/org/gnome/Adwaita/styles/defaults-<dark|light>-yaru-<accent>.css) and re-loads the file for the
-  current accent every time the accent changes.  GLib lets a session substitute such built-in files
-  with files on disk (G_RESOURCE_OVERLAYS).  So each theme owns one accent, and we keep a copy of that
-  accent's file with the theme's colours appended.  Switching theme = switching accent = libadwaita
+  (/org/gnome/Adwaita/styles/<name>-<dark|light>-yaru-<accent>.css; <name> is "defaults" up to
+  libadwaita 1.5 and "default" from 1.6, so colour_file() finds it by looking) and re-loads the file for
+  the current accent every time the accent changes.  From 1.6 widgets read CSS variables
+  (--window-bg-color), so a theme's colours are written both as variables and as @define-color.
+  GLib lets a session substitute such built-in files with files on disk (G_RESOURCE_OVERLAYS).  So each
+  theme owns one accent, and we keep a copy of that accent's file with the theme's colours appended.  Switching theme = switching accent = libadwaita
   re-reads our file: every open app recolours, exactly, with no per-app restart.
 
   The substitution is an environment variable (G_RESOURCE_OVERLAYS) that an app must have when it
@@ -25,6 +27,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import functools
 import glob
 import os
 import subprocess
@@ -54,20 +57,49 @@ def _libadwaita():
     return c[0] if c else None
 
 
-def _stock(scheme, accent):
+@functools.lru_cache(maxsize=None)
+def _resources(lib):
+    r = subprocess.run(["gresource", "list", lib], capture_output=True, text=True)
+    return tuple(n for n in r.stdout.splitlines() if n.startswith(RES_PREFIX + "/"))
+
+
+def _extract(lib, name):
+    r = subprocess.run(["gresource", "extract", lib, name], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def colour_file(scheme, accent):
+    """(file name, stock text) of the library's colour file for this accent, or (None, None).  Found
+    by looking, not by name: every resource ending in -<scheme>-yaru-<accent>.css whose text defines
+    window_bg_color (main-*.css only @imports it).  So a rename in a later libadwaita keeps working."""
     lib = _libadwaita()
     if not lib:
-        return None
-    r = subprocess.run(["gresource", "extract", lib, f"{RES_PREFIX}/defaults-{scheme}-yaru-{accent}.css"],
-                       capture_output=True, text=True)
-    return r.stdout if r.returncode == 0 and "@define-color" in r.stdout else None
+        return None, None
+    for name in sorted(_resources(lib)):
+        if name.endswith(f"-{scheme}-yaru-{accent}.css"):
+            text = _extract(lib, name)
+            if "@define-color window_bg_color" in text:
+                return os.path.basename(name), text
+    return None, None
 
 
-def defines(rec: Theme) -> str:
+def _stock(scheme, accent):
+    return colour_file(scheme, accent)[1]
+
+
+def defines(rec: Theme, variables: bool = False) -> str:
+    """the theme's colours as @define-color lines; variables: also as the CSS variables libadwaita 1.6+
+    widgets read (window_bg_color -> --window-bg-color), which @define-color alone no longer reaches"""
     c = rec.gtk4_colors
     lines = [f"@define-color {n} {c[n]};" for n in GTK4_NAMES if n in c]
     lines.append(f"@define-color awt_line_color alpha({c.get('line', c.get('accent_color', '#888888'))}, 0.7);")
+    if variables:
+        lines.append(":root { " + " ".join(f"--{n.replace('_', '-')}: {c[n]};" for n in GTK4_NAMES if n in c) + " }")
     return "\n".join(lines) + "\n"
+
+
+def uses_variables(text) -> bool:
+    return "var(--window-bg-color)" in (text or "")
 
 
 def sync_overlays():
@@ -76,18 +108,17 @@ def sync_overlays():
     os.makedirs(paths.OVERLAY_DIR, exist_ok=True)
     wanted = {}
     for rec in LIBRARY.themes().values():
-        stock = _stock(rec.scheme, rec.accent)
+        name, stock = colour_file(rec.scheme, rec.accent)
         if stock is None:
             continue
-        wanted[f"defaults-{rec.scheme}-yaru-{rec.accent}.css"] = (
-            stock + f"\n\n/* animated-wallpaper theme: {rec.id} */\n" + defines(rec))
+        wanted[name] = stock + f"\n\n/* animated-wallpaper theme: {rec.id} */\n" + defines(rec, uses_variables(stock))
     for name, text in wanted.items():
         path = os.path.join(paths.OVERLAY_DIR, name)
         tmp = path + ".tmp"
         with open(tmp, "w") as fh:
             fh.write(text)
         os.replace(tmp, path)
-    for path in glob.glob(os.path.join(paths.OVERLAY_DIR, "defaults-*.css")):
+    for path in glob.glob(os.path.join(paths.OVERLAY_DIR, "*-yaru-*.css")):
         if os.path.basename(path) not in wanted:
             os.remove(path)
     if paths.INSTANCE:                 # a development copy never touches the session's own files
@@ -103,7 +134,7 @@ def sync_overlays():
 
 
 def clear_overlays():
-    for path in glob.glob(os.path.join(paths.OVERLAY_DIR, "defaults-*.css")):
+    for path in glob.glob(os.path.join(paths.OVERLAY_DIR, "*-yaru-*.css")):
         os.remove(path)
     if os.path.exists(ENV_FILE):
         os.remove(ENV_FILE)
@@ -186,17 +217,45 @@ def wayland() -> bool:
     return os.environ.get("XDG_SESSION_TYPE", "") == "wayland" or bool(os.environ.get("WAYLAND_DISPLAY"))
 
 
+def shell_major():
+    """the running GNOME Shell's major version ("50"), or None"""
+    try:
+        out = subprocess.run(["gnome-shell", "--version"], capture_output=True, text=True).stdout.split()
+    except OSError:
+        return None
+    m = out[-1].split(".")[0] if out else ""
+    return m if m.isdigit() else None
+
+
+def stamp_shell_version(meta: bytes, major) -> bytes:
+    """GNOME Shell refuses ("OUT OF DATE") an extension whose metadata does not list its version.
+    awt-session only uses GLib, Meta.is_wayland_compositor and display signals, stable since 45,
+    so the installed copy lists the running version too: an OS upgrade to a newer GNOME keeps it on.
+    ponytail: trusts future shells keep those APIs; `gnome-extensions info` shows ERROR if one drops them."""
+    import json
+    if not major:
+        return meta
+    m = json.loads(meta)
+    if major in m.get("shell-version", []):
+        return meta
+    m["shell-version"] = m.get("shell-version", []) + [major]
+    return (json.dumps(m, indent=2) + "\n").encode()
+
+
 def install_extension(overlay: bool = False) -> None:
     """Install (kept in step with the app's copy) and enable the awt-session extension.  Its two jobs:
     passing the live-colour setting to apps (overlay=True writes the folder it passes on), and, in a
     Wayland session, telling the pause watcher which windows fill a monitor (X11 cannot see them)."""
-    import shutil
     try:
         os.makedirs(EXT_DST, exist_ok=True)
         for f in os.listdir(EXT_SRC):
             src, dst = os.path.join(EXT_SRC, f), os.path.join(EXT_DST, f)
-            if not os.path.exists(dst) or read_bytes(src) != read_bytes(dst):
-                shutil.copyfile(src, dst)
+            want = read_bytes(src)
+            if f == "metadata.json":
+                want = stamp_shell_version(want, shell_major())
+            if not os.path.exists(dst) or want != read_bytes(dst):
+                with open(dst, "wb") as fh:
+                    fh.write(want)
         if overlay:
             with open(os.path.join(EXT_DST, "overlay-dir"), "w") as fh:      # the extension reads the folder here
                 fh.write(paths.OVERLAY_DIR + "\n")
@@ -265,4 +324,5 @@ def user_css(rec):
     head = f"{MARK} {rec.id} */\n"
     if overlay_active():
         return head + "/* colours come from the per-accent files in gtk4-overlay/ (live) */\n" + RULES
-    return head + "/* static colours until the shell passes on the live-colour setting */\n" + defines(rec) + RULES
+    return (head + "/* static colours until the shell passes on the live-colour setting */\n"
+            + defines(rec, uses_variables(_stock(rec.scheme, rec.accent))) + RULES)

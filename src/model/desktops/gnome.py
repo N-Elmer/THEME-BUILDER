@@ -51,6 +51,21 @@ GNOME_ACCENTS = {"blue": "#3584e4", "teal": "#2190a4", "green": "#3a944a", "yell
                  "orange": "#ed5b00", "red": "#e62d42", "pink": "#d56199", "purple": "#9141ac", "slate": "#6f8396"}
 
 
+# Ubuntu's libadwaita (25.04 and later, GNOME 47+) takes the Yaru accent from the system accent colour,
+# not from the GTK theme name: system accent -> Yaru accent, as in its style-manager patch
+YARU_SYSTEM = {"default": "orange", "blue": "blue", "prussiangreen": "teal", "olive": "green", "yellow": "yellow",
+               "red": "red", "magenta": "pink", "purple": "purple", "sage": "slate", "wartybrown": "brown"}
+
+
+def system_accent(rec):
+    """the accent-color value that makes libadwaita load this theme's colour file (None: leave it)"""
+    if "accent-color" not in run("gsettings", "list-keys", IFACE).split():
+        return None                                     # GNOME 46: the GTK theme name alone decides
+    if yaru():
+        return YARU_SYSTEM.get(rec.accent)
+    return nearest_accent(rec.gtk4_colors.get("accent_bg_color", ""))
+
+
 def yaru() -> bool:
     """True on Ubuntu: Yaru's GTK themes select the accent (and with it the app colour files)"""
     return os.path.isdir("/usr/share/themes/Yaru")
@@ -86,6 +101,57 @@ def profile(rec):
                 scheme=rec.scheme,
                 dock=dock(d.get("background", "#101418"), d.get("opacity", 0.7), d.get("indicator", "#ffffff"),
                           d.get("indicator_border", "#888888")))
+
+
+# Ptyxis (Ubuntu's terminal from 25.10): each theme gets a palette file in its user palette folder, which
+# Ptyxis watches, and every profile points at the active theme's one.  Its window is see-through dark.
+PTYXIS = "org.gnome.Ptyxis"
+PTYXIS_PALETTES = os.path.join(paths.HOME, ".local/share/org.gnome.Ptyxis/palettes")
+PTYXIS_KEYS = ["palette", "opacity"]
+PTYXIS_OPACITY = 0.8                    # when GNOME Terminal has no see-through setting of yours to copy
+
+
+def ptyxis_id(tid):
+    return f"animated-wallpaper-{tid}"
+
+
+def ptyxis_palette(rec):
+    """the theme's terminal colours as a Ptyxis .palette file (same in its light and dark face)"""
+    t = rec.terminal
+    face = [f"Background={t['background']}", f"Foreground={t['foreground']}",
+            f"Cursor={t['cursor_background']}"] + [f"Color{i}={c}" for i, c in enumerate(t["palette"])]
+    body = "\n".join(face)
+    return f"[Palette]\nName={rec.name} (Animated Wallpaper)\n\n[Light]\n{body}\n\n[Dark]\n{body}\n"
+
+
+def ptyxis_sync():
+    """one palette file per installed theme with terminal colours; drop ones no theme owns"""
+    os.makedirs(PTYXIS_PALETTES, exist_ok=True)
+    wanted = {ptyxis_id(r.id) + ".palette": ptyxis_palette(r) for r in LIBRARY.themes().values()
+              if term_values(r.terminal)}
+    for name, text in wanted.items():
+        path = os.path.join(PTYXIS_PALETTES, name)
+        if not os.path.exists(path) or read_text(path) != text:
+            write_text(path, text)
+    for path in glob.glob(os.path.join(PTYXIS_PALETTES, ptyxis_id("*") + ".palette")):
+        if os.path.basename(path) not in wanted:
+            os.remove(path)
+
+
+def ptyxis_opacity():
+    """the see-through level of your GNOME Terminal profile, so both terminals look alike"""
+    for p in [p for p in term_profiles() if not p.startswith("/org/gnome/Ptyxis/")][:1]:
+        read = lambda k: subprocess.run(["dconf", "read", p + k], capture_output=True, text=True).stdout.strip()
+        if read("use-transparent-background") == "true":
+            try:
+                return round(1 - int(read("background-transparency-percent") or 0) / 100, 2)
+            except ValueError:
+                pass
+    return PTYXIS_OPACITY
+
+
+def ptyxis_values(rec):
+    return {"palette": f"'{ptyxis_id(rec.id)}'", "opacity": str(ptyxis_opacity())}
 
 
 # GNOME Terminal: background tint, text colour, ANSI palette, cursor and selection follow the theme.
@@ -152,9 +218,16 @@ def snapshot():
 
 # ---------------------------------------------------------------- GNOME Terminal colours
 def term_profiles():
+    """dconf folders of every GNOME Terminal and Ptyxis profile"""
     ids = subprocess.run(["gsettings", "get", "org.gnome.Terminal.ProfilesList", "list"],
                          capture_output=True, text=True).stdout
-    return [f"/org/gnome/terminal/legacy/profiles:/:{i}/" for i in re.findall(r"[0-9a-f-]{36}", ids)]
+    ptyxis = subprocess.run(["gsettings", "get", PTYXIS, "profile-uuids"], capture_output=True, text=True).stdout
+    return ([f"/org/gnome/terminal/legacy/profiles:/:{i}/" for i in re.findall(r"[0-9a-f-]{36}", ids)]
+            + [f"/org/gnome/Ptyxis/Profiles/{i}/" for i in re.findall(r"[0-9a-f]{32}", ptyxis)])
+
+
+def term_keys(p):
+    return PTYXIS_KEYS if p.startswith("/org/gnome/Ptyxis/") else TERM_KEYS
 
 
 def term_snapshot():
@@ -164,7 +237,7 @@ def term_snapshot():
         st = read_json(path)
         added = False
         for p in term_profiles():                 # keys themed later: record their originals once
-            for k in TERM_KEYS:
+            for k in term_keys(p):
                 if k not in st.setdefault(p, {}):
                     st[p][k] = subprocess.run(["dconf", "read", p + k], capture_output=True, text=True).stdout.strip()
                     added = True
@@ -172,7 +245,7 @@ def term_snapshot():
             write_json(path, st)
         return st
     st = {p: {k: subprocess.run(["dconf", "read", p + k], capture_output=True, text=True).stdout.strip()
-              for k in TERM_KEYS} for p in term_profiles()}
+              for k in term_keys(p)} for p in term_profiles()}
     write_json(path, st)
     return st
 
@@ -183,13 +256,20 @@ def term_apply(rec):
     colours = term_values(rec.terminal) if rec else None
     if rec and not colours:
         return                                        # theme defines no terminal colours: leave as is
+    if rec:
+        ptyxis_sync()                                 # palette files before the profiles point at them
+        pty = ptyxis_values(rec)
     for p in term_profiles():
-        for k in TERM_KEYS:
-            v = colours[k] if colours else st.get(p, {}).get(k, "")
+        want = (pty if p.startswith("/org/gnome/Ptyxis/") else colours) if rec else None
+        for k in term_keys(p):
+            v = want[k] if want else st.get(p, {}).get(k, "")
             if v:
                 subprocess.run(["dconf", "write", p + k, v], capture_output=True)
             else:
                 subprocess.run(["dconf", "reset", p + k], capture_output=True)
+    if not rec:
+        for path in glob.glob(os.path.join(PTYXIS_PALETTES, ptyxis_id("*") + ".palette")):
+            os.remove(path)
 
 
 # ---------------------------------------------------------------- GTK colour overrides
@@ -302,14 +382,20 @@ class GnomeDesktop(Desktop):
                 gset(DOCK, k, v)
         if schema_exists(TILING):
             gset(TILING, "active-window-hint", "0")  # no border/flash around the focused window
-        if not yaru() and "accent-color" in run("gsettings", "list-keys", IFACE).split():
-            # GNOME 47+ without Yaru: the system accent tints stock controls; the theme's colours stay exact
-            gset(IFACE, "accent-color", f"'{nearest_accent(rec.gtk4_colors.get('accent_bg_color', ''))}'")
-        term_apply(rec)
+        self.heal(rec)
         n = install_overrides()
         dircolors.apply()                              # ls colours readable on the palette
         print(f"desktop theme: {rec.id} (shell {p['shell']}, icons {p['icons']}, {n} launcher icons redirected)")
         return 0
+
+    def heal(self, rec):
+        """The settings an OS upgrade can reset or newly ignore: the system accent (GNOME 47+: on Ubuntu
+        it picks the Yaru colour file; elsewhere it tints stock controls) and the terminal colours (a new
+        default terminal, such as Ptyxis on Ubuntu 25.10).  Run on apply and at every log-in."""
+        acc = system_accent(rec)
+        if acc and gget(IFACE, "accent-color").strip("'") != acc:
+            gset(IFACE, "accent-color", f"'{acc}'")
+        term_apply(rec)
 
     def restore(self):
         if not os.path.exists(paths.ORIGINAL_SETTINGS):
@@ -416,17 +502,24 @@ class GnomeDesktop(Desktop):
         # app windows (GTK4)
         if gget(IFACE, "gtk-theme").strip("'") != p["gtk"]:
             bad("WARN", f"app windows: the accent is {gget(IFACE, 'gtk-theme')}, the theme uses '{p['gtk']}'")
+        acc = system_accent(rec)
+        if acc and gget(IFACE, "accent-color").strip("'") != acc:
+            bad("WARN", f"app windows: the system accent colour is {gget(IFACE, 'accent-color')}, the theme uses '{acc}'")
         try:
             css = read_text(A.USER_CSS)
         except OSError:
             css = ""
-        ov = os.path.join(paths.OVERLAY_DIR, f"defaults-{rec.scheme}-yaru-{rec.accent}.css")
+        name = A.colour_file(rec.scheme, rec.accent)[0] if yaru() else None
+        ov = os.path.join(paths.OVERLAY_DIR, name or f"default-{rec.scheme}-yaru-{rec.accent}.css")
         try:
             ov_ok = f"theme: {rec.id} */" in read_text(ov)
         except OSError:
             ov_ok = False
         if css and not css.startswith(A.MARK):
             bad("WARN", "app windows: ~/.config/gtk-4.0/gtk.css is your own file, so theme colours are not applied")
+        elif yaru() and not name:
+            bad("WARN", f"app windows: this libadwaita has no '{rec.accent}' accent, so the theme's exact colours "
+                "cannot load live")
         elif not ov_ok:
             bad("WARN", f"app windows: the colour file {os.path.basename(ov)} is missing or belongs to another theme")
         elif A.shell_passes_it():
@@ -461,9 +554,19 @@ class GnomeDesktop(Desktop):
                 ok("dock: colours set")
         # terminal
         tv, profs = term_values(rec.terminal), term_profiles()
+        pty = [q for q in profs if q.startswith("/org/gnome/Ptyxis/")]
+        profs = [q for q in profs if q not in pty]
+        read = lambda prof, k: subprocess.run(["dconf", "read", prof + k], capture_output=True,
+                                              text=True).stdout.strip()
+        if tv and pty:
+            palette = os.path.join(PTYXIS_PALETTES, ptyxis_id(rec.id) + ".palette")
+            have = read(pty[0], "palette").strip("'") or "(default)"
+            if have != ptyxis_id(rec.id) or not os.path.exists(palette):
+                bad("WARN", f"terminal (Ptyxis): its palette is {have}, not this theme's")
+            else:
+                ok("terminal (Ptyxis): colours set")
         if tv and profs:
-            read = lambda k: subprocess.run(["dconf", "read", profs[0] + k], capture_output=True,
-                                            text=True).stdout.strip()
+            read = functools.partial(read, profs[0])
             have = read("background-color")
             if read("use-theme-colors") != "false":
                 bad("WARN", "terminal: it uses the system theme's colours, not the theme's (use-theme-colors is on)")
@@ -486,6 +589,8 @@ class GnomeDesktop(Desktop):
         if not rec:
             return
         A.sync_overlays()
+        if not paths.INSTANCE:                        # a development copy never touches the session's settings
+            self.heal(rec)
         want = A.user_css(rec)
         try:
             have = read_text(A.USER_CSS)

@@ -7,7 +7,8 @@ package "src.model (core library)" {
   class Pack { dir\n+validate()\n+install()\n+new()\n+remove(id) }
   class Build { dir\n+state()\n+create()\n+resume()\n+edit()\n+rename()\n+delete() }
   abstract class Desktop { +apply(theme)\n+restore()\n+check()\n+current()\n+set_icons()\n+player_hosted() }
-  class GnomeDesktop
+  class GnomeDesktop { +heal(theme): system accent, terminals (GNOME Terminal, Ptyxis)\n+sync_css() }
+  class AppColors <<module>> { +colour_file(scheme, accent)\n+sync_overlays()\n+install_extension() }
   class KdeDesktop { +play(video)\n+pause() }
   class XfceDesktop
   class Gpu <<module>> { +gpus()\n+render_device() }
@@ -36,6 +37,7 @@ package "src.view" {
 
 ThemeLibrary o-- Theme
 Desktop <|-- GnomeDesktop
+GnomeDesktop ..> AppColors
 Desktop <|-- KdeDesktop
 Desktop <|-- XfceDesktop
 PlayerControl ..> Desktop : Plasma plays the video

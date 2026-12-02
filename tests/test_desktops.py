@@ -158,6 +158,78 @@ class GnomeTerminalColoursTest(unittest.TestCase):
             gnome.term_apply(None)
             self.assertIn(["reset", prof + "use-theme-colors"], calls)        # back to your own setting
 
+    def test_ptyxis_gets_a_palette_and_goes_see_through(self):
+        """Ubuntu 25.10+ ships Ptyxis: a palette file per theme, the profile points at it, then back"""
+        from unittest import mock
+        from src.model.desktops import gnome
+        prof = "/org/gnome/Ptyxis/Profiles/0123456789abcdef0123456789abcdef/"
+        calls = []
+        run = lambda argv, **kw: calls.append(argv[1:]) or mock.Mock(stdout="", returncode=0)
+        rec = mock.Mock(terminal=dict(self.T, palette=[f"#0000{i:02x}" for i in range(16)]), id="cube")
+        rec.name = "Cube"
+        pal = tempfile.mkdtemp()
+        with mock.patch.object(gnome, "term_profiles", lambda: [prof]), \
+             mock.patch.object(gnome, "term_snapshot", lambda: {prof: {"palette": "'Ubuntu'", "opacity": ""}}), \
+             mock.patch.object(gnome, "PTYXIS_PALETTES", pal), \
+             mock.patch.object(gnome.LIBRARY, "themes", lambda: {"cube": rec}), \
+             mock.patch.object(gnome.subprocess, "run", run):
+            gnome.term_apply(rec)
+            self.assertIn(["write", prof + "palette", "'animated-wallpaper-cube'"], calls)
+            self.assertIn(["write", prof + "opacity", str(gnome.PTYXIS_OPACITY)], calls)
+            text = open(os.path.join(pal, "animated-wallpaper-cube.palette")).read()
+            self.assertIn("[Dark]\nBackground=#04131a", text)
+            self.assertIn("Color15=#00000f", text)
+            calls.clear()
+            gnome.term_apply(None)
+            self.assertIn(["write", prof + "palette", "'Ubuntu'"], calls)
+            self.assertIn(["reset", prof + "opacity"], calls)
+            self.assertEqual(os.listdir(pal), [])                              # our palettes go too
+        shutil.rmtree(pal)
+
+
+class Ubuntu2604Test(unittest.TestCase):
+    """libadwaita 1.6+ (Ubuntu 25.04 on): renamed colour files, CSS variables, accent from the system"""
+
+    def test_colour_file_is_found_by_looking(self):
+        from unittest import mock
+        from src.model import appcolors as A
+        files = {"/org/gnome/Adwaita/styles/main-dark-yaru-blue.css": '@import url("default-dark-yaru-blue.css");',
+                 "/org/gnome/Adwaita/styles/default-dark-yaru-blue.css": "@define-color window_bg_color #222;",
+                 "/org/gnome/Adwaita/styles/default-light-yaru-blue.css": "@define-color window_bg_color #fff;"}
+        with mock.patch.object(A, "_libadwaita", lambda: "/lib/x"), \
+             mock.patch.object(A, "_resources", lambda lib: tuple(files)), \
+             mock.patch.object(A, "_extract", lambda lib, n: files[n]):
+            self.assertEqual(A.colour_file("dark", "blue")[0], "default-dark-yaru-blue.css")
+            self.assertEqual(A.colour_file("dark", "red"), (None, None))
+
+    def test_colours_also_written_as_variables(self):
+        from unittest import mock
+        from src.model import appcolors as A
+        rec = mock.Mock(gtk4_colors={"window_bg_color": "#101418", "accent_bg_color": "#ff6a48"})
+        self.assertNotIn(":root", A.defines(rec))
+        css = A.defines(rec, variables=True)
+        self.assertIn("--window-bg-color: #101418;", css)
+        self.assertIn("--accent-bg-color: #ff6a48;", css)
+
+    def test_extension_lists_the_running_shell(self):
+        import json
+        from src.model import appcolors as A
+        meta = json.dumps({"uuid": "x", "shell-version": ["45", "49"]}).encode()
+        self.assertEqual(json.loads(A.stamp_shell_version(meta, "50"))["shell-version"], ["45", "49", "50"])
+        self.assertIs(A.stamp_shell_version(meta, "49"), meta)
+        self.assertIs(A.stamp_shell_version(meta, None), meta)
+
+    def test_system_accent_selects_the_yaru_accent(self):
+        from unittest import mock
+        from src.model.desktops import gnome
+        with mock.patch.object(gnome, "run", lambda *a: "accent-color color-scheme"), \
+             mock.patch.object(gnome, "yaru", lambda: True):
+            self.assertEqual(gnome.system_accent(mock.Mock(accent="default")), "orange")
+            self.assertEqual(gnome.system_accent(mock.Mock(accent="magenta")), "pink")
+            self.assertIsNone(gnome.system_accent(mock.Mock(accent="bark")))    # no such accent any more
+        with mock.patch.object(gnome, "run", lambda *a: "color-scheme"):            # GNOME 46
+            self.assertIsNone(gnome.system_accent(mock.Mock(accent="blue")))
+
 
 if __name__ == "__main__":
     unittest.main()
