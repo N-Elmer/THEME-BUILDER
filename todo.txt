@@ -55,8 +55,8 @@ Before publishing
 - [x] README banner (docs/banner.jpg) and a Demo section (1.0.9).
 - [ ] Demo video in the README: upload it through GitHub's editor at the Demo section, so it
       plays inline (a file under 10 MB; built in dist/demo by dist/demo/rig).
-- [x] The app's version in the Settings window's header bar and on the command line
-      (version, --version, -V; first line of doctor) (1.0.9).
+- [x] The app's version on the Settings page heading and on the command line
+      (version, --version, -V; first line of doctor) (1.0.9; moved out of the header bar in 1.0.10).
 
 Packaging
 - [x] One universal installer per processor architecture (packaging/build_installer.sh): it detects

@@ -7,8 +7,6 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk     # noqa: E402
 
-from src import __version__                       # noqa: E402
-
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app, on_refresh, on_close) -> None:
@@ -17,8 +15,6 @@ class MainWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         self.spinner = Gtk.Spinner()
         header.pack_end(self.spinner)
-        header.pack_end(Gtk.Label(label=f"v{__version__}", css_classes=["dim-label", "caption"],
-                                  tooltip_text=f"Animated Wallpaper {__version__}"))
         refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Refresh status")
         refresh.connect("clicked", lambda *_: on_refresh())
         header.pack_start(refresh)

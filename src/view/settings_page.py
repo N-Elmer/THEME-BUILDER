@@ -11,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk     # noqa: E402
 
+from src import __version__     # noqa: E402
 from src.view.widgets import Segmented, group, page_head, pill, quiet_switch, row, switch_row     # noqa: E402
 
 DEFAULT_CHOICE = ("default", "Ubuntu default")
@@ -23,7 +24,8 @@ LIVE = {"on": ("on", "status-on"), "restart": ("restart needed", "status-warn"),
 class SettingsPage(Adw.PreferencesPage):
     def __init__(self, on) -> None:
         super().__init__()
-        page_head(self, "ANIMATED WALLPAPER", "Wallpapers · desktop themes · decoding · startup")
+        page_head(self, "ANIMATED WALLPAPER",
+                  f"Wallpapers · desktop themes · decoding · startup · version {__version__}")
 
         g = group(self, "Wallpaper", "The animated scene on the desktop")
         self.scene = Segmented([], on.pick_scene)
