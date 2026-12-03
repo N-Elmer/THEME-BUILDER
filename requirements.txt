@@ -1,7 +1,14 @@
-# Drawing libraries the distributions do not package.  Installed by "animated-wallpaper setup" into the
-# app's own environment (data folder, venv/), which also sees the system's packages: numpy, scipy,
-# Pillow and GTK's Python bindings come from the distribution (built for it and its CPUs; see the
-# package dependencies).  The installer brings these as wheels for Python 3.12 to 3.15.
+# The one requirements file, for the app's own drawing environment ("animated-wallpaper setup", data
+# folder venv/) and for a development checkout (scripts/dev-venv.sh).  Both environments also see the
+# system's packages.
+#
+# Drawing libraries the distributions do not package.  The installer brings these as wheels for
+# Python 3.12 to 3.15 (packaging/build_installer.sh).
 skia-python==144.1
 moderngl==5.13.0
 glcontext==3.1.0
+# From the distribution (built for it and its CPUs; see the package dependencies), as are Pillow and
+# GTK's Python bindings.  pip takes the system's copy and downloads these only where it has none.
+# Lines marked "# system" are left out of the installer's wheels.
+numpy  # system
+scipy  # system

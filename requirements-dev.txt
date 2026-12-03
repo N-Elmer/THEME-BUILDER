@@ -1,5 +1,0 @@
-# For a development environment (scripts/dev-venv.sh) on a system without the distribution's numpy
-# and scipy packages.
--r requirements.txt
-numpy
-scipy

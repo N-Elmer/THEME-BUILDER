@@ -72,7 +72,7 @@ docker run --rm -v "$(pwd)/packaging/arch":/pkgbuild:ro -v "$BUILD":/out archlin
 echo "== 4/4 drawing libraries as wheels for Python 3.12 to 3.15 ($ARCH)"
 python3 -m venv "$BUILD/pip"
 for py in 3.12 3.13 3.14 3.15; do
-    for req in $(grep -v '^#' requirements.txt | sed '/^$/d') pybind11; do
+    for req in $(grep -v -e '^#' -e '# system' requirements.txt | sed '/^$/d') pybind11; do
         got=""
         for platform in $WHEEL_PLATFORMS; do
             if "$BUILD/pip/bin/python" -m pip download -q --disable-pip-version-check --only-binary=:all: --no-deps \
