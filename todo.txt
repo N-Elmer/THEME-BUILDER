@@ -83,8 +83,8 @@ Ubuntu 26.04 (1.0.11)
 Before publishing
 - [x] Wallpaper videos go through Git LFS (.gitattributes; a test keeps it so).
 - [x] README banner (docs/banner.jpg) and a Demo section (1.0.9).
-- [ ] Demo video in the README: upload it through GitHub's editor at the Demo section, so it
-      plays inline (a file under 10 MB; built in dist/demo by dist/demo/rig).
+- [x] Demo video in the README, uploaded through GitHub's editor at the Demo section so it plays
+      inline (built in dist/demo by dist/demo/rig).
 - [x] The app's version on the Settings page heading and on the command line
       (version, --version, -V; first line of doctor) (1.0.9; moved out of the header bar in 1.0.10).
 
