@@ -8,6 +8,9 @@ The installer brings those as wheels (APP/wheels, packaging/build_installer.sh) 
 3.15, so setting up needs no internet; where they do not fit (another Python, a CPU without wheels)
 they are downloaded, and built if need be.  numpy and scipy are downloaded too only when the system
 has none.
+
+An OS upgrade that brings a new Python (Ubuntu 24.04 to 26.04: 3.12 to 3.14) leaves the environment's
+libraries in the old version's folder: it is then stale, not ready, and setup() builds it again.
 """
 
 from __future__ import annotations
@@ -29,7 +32,17 @@ STAMP = os.path.join(paths.VENV, ".ready")       # written once the libraries im
 
 class RenderEnvironment:
     def ready(self) -> bool:
-        return os.path.exists(STAMP) and os.path.exists(paths.VENV_PY)
+        return os.path.exists(STAMP) and os.path.exists(paths.VENV_PY) and not self.stale()
+
+    def stale(self) -> bool:
+        """True when the environment was made for another Python than the system's (an OS upgrade)"""
+        try:
+            cfg = dict(line.split(" = ", 1) for line in open(os.path.join(paths.VENV, "pyvenv.cfg"))
+                       if " = " in line)
+        except OSError:
+            return False
+        made = ".".join(cfg.get("version", cfg.get("version_info", "")).strip().split(".")[:2])
+        return bool(made) and made != "%d.%d" % sys.version_info[:2]
 
     def probe(self) -> bool:
         """really import the libraries (about half a second)"""
@@ -42,9 +55,11 @@ class RenderEnvironment:
         """Create the environment and install the libraries: from the installer's wheels when they fit,
         else from the internet (about 16 MB)."""
         os.makedirs(paths.DATA_DIR, exist_ok=True)
-        if not os.path.exists(paths.VENV_PY):
-            print(f"creating {paths.VENV}", flush=True)
-            r = subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", paths.VENV])
+        stale = self.stale()
+        if stale or not os.path.exists(paths.VENV_PY):
+            print(f"{'making again for this Python' if stale else 'creating'} {paths.VENV}", flush=True)
+            r = subprocess.run([sys.executable, "-m", "venv", "--system-site-packages"]
+                               + (["--clear"] if stale else []) + [paths.VENV])
             if r.returncode != 0:
                 print("could not create the environment (is python3-venv installed?)")
                 return 1

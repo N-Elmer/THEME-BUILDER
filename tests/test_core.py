@@ -205,5 +205,25 @@ class StateTest(unittest.TestCase):
             PLAYER.set_decoder("quantum")
 
 
+
+class EnvironmentTest(unittest.TestCase):
+    """an OS upgrade with a new Python (24.04 to 26.04: 3.12 to 3.14) leaves the drawing libraries behind"""
+
+    def test_stale_after_a_python_upgrade(self):
+        import sys
+        from src.model.environment import ENVIRONMENT
+        os.makedirs(paths.VENV, exist_ok=True)
+        cfg = os.path.join(paths.VENV, "pyvenv.cfg")
+        try:
+            self.assertFalse(ENVIRONMENT.stale())                         # no environment yet
+            write_text(cfg, "home = /usr/bin\nversion = 3.1.4\n")
+            self.assertTrue(ENVIRONMENT.stale())
+            self.assertFalse(ENVIRONMENT.ready())
+            write_text(cfg, "version_info = %d.%d.0.final.0\n" % sys.version_info[:2])
+            self.assertFalse(ENVIRONMENT.stale())
+        finally:
+            shutil.rmtree(paths.VENV)
+
+
 if __name__ == "__main__":
     unittest.main()

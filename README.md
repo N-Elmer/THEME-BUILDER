@@ -17,7 +17,8 @@ command line assistant (Claude Code or Codex) that you have installed and signed
 
 Packs are made for GNOME; KDE and XFCE get their looks computed from the same colours, so every theme
 works on all three. Video decodes on the GPU: VA-API on Intel and AMD, NVDEC on NVIDIA. Tested on
-Ubuntu 24.04 (GNOME, X11, Intel and NVIDIA), and in containers on Debian 13 with KDE Plasma and XFCE;
+Ubuntu 24.04 (GNOME 46, X11) and Ubuntu 26.04 (GNOME 50, Wayland), both on Intel and NVIDIA, and in
+containers on Debian 13 with KDE Plasma and XFCE;
 the installer is tested in containers of every supported family. What is still open is in
 [todo.txt](todo.txt).
 
@@ -67,12 +68,19 @@ anything.
 | Debian family | Debian 13+, Ubuntu 24.04+, and the distributions built on them (Linux Mint 22+, Pop!_OS 24.04+, ...) |
 | Fedora family | Fedora 40+ |
 | Arch family | Arch, Manjaro, EndeavourOS, ... (kept up to date) |
-| Desktops | GNOME (X11 and Wayland), KDE Plasma 6 (X11 and Wayland), XFCE (X11) |
+| Desktops | GNOME 46 to 50 (X11 and Wayland; GNOME 50 is Wayland only), KDE Plasma 6 (X11 and Wayland), XFCE (X11) |
+| Terminals themed | GNOME Terminal and Ptyxis (GNOME; Ptyxis is Ubuntu's default from 25.10), Konsole (KDE), xfce4-terminal (XFCE) |
 
 The installer has no themes in it, and sets nothing up for your user: on first start the app installs
 its drawing libraries from the copies the installer brought (offline, under a minute). To remove it:
 `sh theme-builder-<version>-linux-x86_64.run --uninstall` (or your package manager), then delete
 `~/AnimatedWallpaper` if you no longer want your themes.
+
+**After an OS upgrade** (for example Ubuntu 24.04 to 26.04) there is nothing to redo: at the next
+log-in the app finds GTK's renamed colour files, sets the accent the new libadwaita reads, themes a new
+default terminal, keeps its GNOME Shell extension on for the new GNOME version, and rebuilds its
+drawing libraries for a new Python (then draws the icons of apps the upgrade added). Run
+`animated-wallpaper theme check` to confirm.
 
 After installing, logging in again or rebooting, run `animated-wallpaper doctor`: it checks that
 everything came back on its own, and after you lock and unlock the screen once, that the wallpaper

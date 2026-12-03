@@ -64,7 +64,13 @@ Ubuntu 26.04 (1.0.11)
 - [x] Self-healing after an OS upgrade: at every log-in the watcher re-syncs the colour files, the
       system accent and the terminal colours, so a renamed file or a new default terminal is picked up
       without applying the theme again.
-- [ ] Verify on the real 26.04 login after installing 1.0.11: theme check all ok, Ptyxis themed.
+- [x] Ptyxis shows the title alone, as GNOME Terminal did: a scoped rule in ~/.config/gtk-4.0/gtk.css
+      folds away the working-folder line under it (1.0.12).
+- [x] The drawing environment survives a new Python (3.12 to 3.14): ready() sees a stale environment,
+      setup() makes it again from the bundled wheels, and the watcher's icon run after log-in does it
+      by itself, then draws the icons of apps the upgrade added, such as Ptyxis (1.0.12).
+- [ ] Verify on the real 26.04 login after installing 1.0.12: theme check all ok, Ptyxis themed with
+      its title alone, the Ptyxis icon in each theme's set.
 
 Before publishing
 - [x] Wallpaper videos go through Git LFS (.gitattributes; a test keeps it so).

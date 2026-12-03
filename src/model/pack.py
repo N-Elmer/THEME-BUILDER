@@ -136,7 +136,10 @@ class Pack:
     def update_icons() -> int:
         """Draw the icons of apps installed since each theme's icon set was built (the pause watcher runs
         this when the list of apps changes).  Only missing pictures are drawn; the set on screen is
-        reloaded when it got new ones.  Returns the number of new icons."""
+        reloaded when it got new ones.  Returns the number of new icons.  An environment left stale by
+        an OS upgrade is built again first, so the watcher's run after login heals it."""
+        if ENVIRONMENT.stale():
+            ENVIRONMENT.setup()
         if not ENVIRONMENT.ready():
             print("the drawing libraries are not installed yet: run  animated-wallpaper setup")
             return 0

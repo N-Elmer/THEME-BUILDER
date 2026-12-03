@@ -49,6 +49,10 @@ RULES = """/* one divider under the whole top bar, so sidebar and content panes 
 headerbar { box-shadow: inset 0 -1px @awt_line_color; }
 toolbarview > .top-bar headerbar { box-shadow: none; }
 toolbarview > .top-bar { box-shadow: inset 0 -1px @awt_line_color; }
+/* Ptyxis: the title alone, as GNOME Terminal showed it (no working-folder line under it; GTK4 CSS has
+   no display: none, so the line is folded to nothing) */
+window.ptyxis-window headerbar.main-header-bar windowtitle label.subtitle {
+  font-size: 0; min-height: 0; margin: 0; padding: 0; opacity: 0; }
 """
 
 
