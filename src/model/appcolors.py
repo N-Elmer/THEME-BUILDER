@@ -190,6 +190,15 @@ def overlay_active():
     return shell_passes_it()
 
 
+def extension_problem(uuid):
+    """'ERROR' or 'OUT OF DATE' when GNOME Shell refused or broke on one of the app's extensions"""
+    try:
+        out = subprocess.run(["gnome-extensions", "info", uuid], capture_output=True, text=True).stdout
+    except OSError:
+        return None
+    return next((s for s in ("ERROR", "OUT OF DATE") if f"State: {s}" in out), None)
+
+
 def extension_state():
     """'loaded' (running in the shell), 'waiting' (installed and enabled, the shell has not loaded it
     yet: needs Alt+F2 r, or a log-in), or 'missing'"""
@@ -233,9 +242,10 @@ def shell_major():
 
 def stamp_shell_version(meta: bytes, major) -> bytes:
     """GNOME Shell refuses ("OUT OF DATE") an extension whose metadata does not list its version.
-    awt-session only uses GLib, Meta.is_wayland_compositor and display signals, stable since 45,
-    so the installed copy lists the running version too: an OS upgrade to a newer GNOME keeps it on.
-    ponytail: trusts future shells keep those APIs; `gnome-extensions info` shows ERROR if one drops them."""
+    The app's extensions use few shell APIs and guard the ones that changed (GNOME 50 dropped
+    Meta.is_wayland_compositor), so the installed copy lists the running version too: an OS upgrade
+    to a newer GNOME keeps them on.
+    ponytail: trusts future shells keep those APIs; `theme check` reports an extension in ERROR."""
     import json
     if not major:
         return meta
@@ -246,20 +256,65 @@ def stamp_shell_version(meta: bytes, major) -> bytes:
     return (json.dumps(m, indent=2) + "\n").encode()
 
 
+def sync_extension(src_dir, dst_dir) -> bool:
+    """Copy one of the app's shell extensions into place, its metadata listing the running shell (see
+    stamp_shell_version).  Returns True when a file changed (the shell loads it at its next start)."""
+    os.makedirs(dst_dir, exist_ok=True)
+    changed = False
+    for f in os.listdir(src_dir):
+        src, dst = os.path.join(src_dir, f), os.path.join(dst_dir, f)
+        want = read_bytes(src)
+        if f == "metadata.json":
+            want = stamp_shell_version(want, shell_major())
+        if not os.path.exists(dst) or want != read_bytes(dst):
+            with open(dst, "wb") as fh:
+                fh.write(want)
+            changed = True
+    return changed
+
+
+# VS Code made see-through by GlassIt: on Wayland the awt-session extension applies the alpha instead
+# (ponytail: VS Code's own build only; add Insiders / VSCodium folders and ids when someone uses them)
+VSCODE_SETTINGS = os.path.join(paths.HOME, ".config/Code/User/settings.json")
+VSCODE_IDS = ["code", "com.microsoft.vscode", "code-url-handler"]
+GLASSIT_DEFAULT = 220                       # GlassIt's own default for glassit.alpha
+
+
+def window_opacity_text() -> str:
+    """the extension's window-opacity note: one '<id> <alpha>' line per see-through app"""
+    import re
+    if not glob.glob(os.path.join(paths.HOME, ".vscode/extensions/*.glassit-*")):
+        return ""
+    try:
+        m = re.search(r'"glassit\.alpha"\s*:\s*(\d+)', read_text(VSCODE_SETTINGS))
+    except OSError:
+        m = None
+    alpha = max(1, min(255, int(m.group(1)))) if m else GLASSIT_DEFAULT
+    return "".join(f"{i} {alpha}\n" for i in VSCODE_IDS) if alpha < 255 else ""
+
+
+def sync_window_opacity() -> None:
+    """(re)write the note when it changed; the extension watches it and applies it at once"""
+    if not os.path.isdir(EXT_DST):
+        return
+    note = os.path.join(EXT_DST, "window-opacity")
+    want = window_opacity_text()
+    try:
+        have = read_text(note)
+    except OSError:
+        have = None
+    if want != have:
+        with open(note, "w") as fh:
+            fh.write(want)
+
+
 def install_extension(overlay: bool = False) -> None:
     """Install (kept in step with the app's copy) and enable the awt-session extension.  Its two jobs:
     passing the live-colour setting to apps (overlay=True writes the folder it passes on), and, in a
     Wayland session, telling the pause watcher which windows fill a monitor (X11 cannot see them)."""
     try:
-        os.makedirs(EXT_DST, exist_ok=True)
-        for f in os.listdir(EXT_SRC):
-            src, dst = os.path.join(EXT_SRC, f), os.path.join(EXT_DST, f)
-            want = read_bytes(src)
-            if f == "metadata.json":
-                want = stamp_shell_version(want, shell_major())
-            if not os.path.exists(dst) or want != read_bytes(dst):
-                with open(dst, "wb") as fh:
-                    fh.write(want)
+        sync_extension(EXT_SRC, EXT_DST)
+        sync_window_opacity()
         if overlay:
             with open(os.path.join(EXT_DST, "overlay-dir"), "w") as fh:      # the extension reads the folder here
                 fh.write(paths.OVERLAY_DIR + "\n")

@@ -536,6 +536,11 @@ class GnomeDesktop(Desktop):
                    "(your apps stay open)" if setup else
                    "Turn them on in the Animated Wallpaper app (Settings, Live window colours), "
                    "or run: animated-wallpaper theme live-colours on"))
+        for uuid in (A.EXT_UUID, "dock-magnify@animated-wallpaper"):
+            state = A.extension_problem(uuid) if os.path.isdir(os.path.join(paths.EXTENSIONS, uuid)) else None
+            if state:
+                bad("WARN", f"shell extension {uuid}: {state} (log out and back in after an app update; "
+                    "if it stays, see: journalctl --user -b | grep " + uuid.split("@")[0] + ")")
         # title bars (GTK3)
         try:
             if read_text(GTK3_LIVE) == read_text(rec.gtk3_css):

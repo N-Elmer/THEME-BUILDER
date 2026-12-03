@@ -13,8 +13,10 @@ Platform support
 - [~] GNOME versions other than 46.  The awt-session extension declares 45 to 49, and its installed
       copy also lists the running shell (so GNOME 50 and later keep it on), non-Ubuntu GNOME takes its
       shell base theme from GNOME's own resource file, and GNOME 47+ gets the nearest system accent.
-      Still open: the shell CSS selectors of the template follow 46, and the dock-magnify extension
-      declares 45 and 46 only.
+      Both of the app's extensions (awt-session, dock-magnify) get the stamp, and their code runs on
+      GNOME 50 (checked in a headless nested GNOME Shell 50 with Ubuntu Dock v105).  theme check
+      warns when the shell refused or broke one of them.  Still open: the shell CSS selectors of the
+      template follow 46.
 - [x] Other distributions.  Without Yaru: GNOME's own shell theme as the base, Adwaita for GTK, icon
       sets inheriting from the desktop's own theme (Adwaita, Breeze); without Ubuntu Dock its settings
       are skipped.  One package per family (Debian, Fedora, Arch), shipped inside the universal installer
@@ -69,8 +71,14 @@ Ubuntu 26.04 (1.0.11)
 - [x] The drawing environment survives a new Python (3.12 to 3.14): ready() sees a stale environment,
       setup() makes it again from the bundled wheels, and the watcher's icon run after log-in does it
       by itself, then draws the icons of apps the upgrade added, such as Ptyxis (1.0.12).
-- [ ] Verify on the real 26.04 login after installing 1.0.12: theme check all ok, Ptyxis themed with
-      its title alone, the Ptyxis icon in each theme's set.
+- [x] awt-session crashed on GNOME 50 (Meta.is_wayland_compositor is gone): fixed, so the Wayland
+      window reports for the pause watcher work again (1.0.13).
+- [x] VS Code see-through again: GlassIt can only reach X11 windows and VS Code is a Wayland app now,
+      so awt-session applies glassit.alpha to its window contents (1.0.13).
+- [x] Dock magnification on GNOME 50: the extension's installed copy lists the running shell, and the
+      watcher brings it up to date at log-in (1.0.13).
+- [ ] Verify on the real 26.04 login after installing 1.0.13: dock icons swell, VS Code see-through,
+      theme check all ok, Ptyxis themed with its title alone, the Ptyxis icon in each theme's set.
 
 Before publishing
 - [x] Wallpaper videos go through Git LFS (.gitattributes; a test keeps it so).

@@ -496,6 +496,9 @@ class Watcher:
         if wayland() and DESKTOP.name == "gnome":
             from src.model import appcolors
             appcolors.install_extension()             # it reports the windows X11 cannot see
+        if DESKTOP.name == "gnome":
+            from src.model.session import DOCK
+            DOCK.sync()                               # a new GNOME after an OS upgrade: keep it on
         self.sync_css()                                # first thing after login
         if not PLAYER.running():                       # the player has no login entry of its own
             PLAYER.start()
@@ -526,6 +529,9 @@ class Watcher:
                 if mark != shell_mark:
                     shell_mark = mark
                     self.sync_css()
+                if wayland() and DESKTOP.name == "gnome":
+                    from src.model import appcolors
+                    appcolors.sync_window_opacity()   # glassit.alpha edited in VS Code: applied at once
             if now - apps_check > APPS_CHECK:
                 apps_check = now
                 self.check_apps()

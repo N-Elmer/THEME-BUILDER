@@ -29,7 +29,11 @@ the installer is tested in containers of every supported family. What is still o
   stretched. Each monitor pauses on its own behind an opaque maximised or fullscreen window; all of
   them pause while the screen is locked, and after three idle minutes on battery.
 - **Applies a matching desktop theme** with each wallpaper, and restores your original settings on
-  request.
+  request. On GNOME the dock's icons swell as the pointer passes over them (Settings, Dock
+  magnification).
+- **Keeps see-through apps see-through on Wayland.** GlassIt (the VS Code extension) can only fade X11
+  windows; in a GNOME Wayland session the app's shell extension applies GlassIt's `glassit.alpha` to
+  VS Code's window instead, and follows changes to it within half a minute.
 - **Builds new themes.** Give it a picture, a name and a prompt; an AI session follows the spec sheet
   (`assets/builder/THEME_SPEC.default.md`, editable in the app) and produces a theme pack that the
   app validates and installs. A finished build can be renamed or changed later with Edit, which

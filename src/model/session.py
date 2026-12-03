@@ -6,10 +6,9 @@ from __future__ import annotations
 import ast
 import os
 import re
-import shutil
 import subprocess
 
-from src.files import read_bytes, read_text
+from src.files import read_text
 from src import paths
 
 LOGIN_ENTRY = os.path.join(paths.AUTOSTART, "animated-wallpaper.desktop")
@@ -55,16 +54,12 @@ class DockMagnify:
 
     def sync(self) -> bool:
         """Bring an installed copy up to the app's version (after an update of the app).  GNOME Shell
-        loads the new code at its next start.  Returns True when something was replaced."""
+        loads the new code at its next start (also after an OS upgrade to a newer GNOME: the copy lists
+        the running version).  Returns True when something was replaced."""
         if not os.path.isdir(self.DST):
             return False
-        changed = False
-        for f in os.listdir(self.SRC):
-            src, dst = os.path.join(self.SRC, f), os.path.join(self.DST, f)
-            if not os.path.exists(dst) or read_bytes(src) != read_bytes(dst):
-                shutil.copyfile(src, dst)
-                changed = True
-        return changed
+        from src.model.appcolors import sync_extension
+        return sync_extension(self.SRC, self.DST)
 
     def set(self, on: bool) -> str:
         """Returns a note for the user when the shell has to be restarted before it shows."""

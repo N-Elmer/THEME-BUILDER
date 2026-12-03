@@ -1,6 +1,6 @@
 // Animated Wallpaper Session
 //
-// Two small jobs for the Animated Wallpaper app (src/model/appcolors.py installs this extension):
+// Three small jobs for the Animated Wallpaper app (src/model/appcolors.py installs this extension):
 //
 // 1. Live window colours.  GTK4/libadwaita apps take a theme's exact window colours from per-accent
 //    colour files kept by the app.  GLib finds them through the G_RESOURCE_OVERLAYS environment variable,
@@ -13,7 +13,14 @@
 //    or fullscreen window fills.  In an X11 session it sees the windows itself; in a Wayland session it
 //    cannot, so this extension writes them to <runtime-dir>/windows, one line per such window on the
 //    current workspace:  x y width height app-id  (frame rectangle in device pixels).
-//    It draws nothing.
+//
+// 3. See-through windows on Wayland.  The app writes "window-opacity" next to this script, one line per
+//    app:  <app id or window class, lower case> <alpha 1-255>  (for VS Code it copies GlassIt's
+//    glassit.alpha: GlassIt sets the X11 opacity property, which a Wayland window does not have).  The
+//    alpha goes on the window's contents, as Mutter does for that X11 property, so the shell's own
+//    open and close animations are left alone.  X11 windows keep whatever their app sets.
+//
+// It draws nothing.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
@@ -35,8 +42,53 @@ export default class AwtSession extends Extension {
         this._setOverlay();
         this._runtime = readNote(GLib.build_filenamev([this.path, 'runtime-dir'])) ||
             GLib.build_filenamev([GLib.get_user_runtime_dir(), 'animated-wallpaper']);
-        if (Meta.is_wayland_compositor())
+        // GNOME 50 dropped is_wayland_compositor(): it is always Wayland there
+        if (Meta.is_wayland_compositor?.() ?? true)
             this._watchWindows();
+        this._watchOpacity();
+    }
+
+    // ---------------------------------------------------------------- see-through windows (Wayland)
+    _watchOpacity() {
+        const note = Gio.File.new_for_path(GLib.build_filenamev([this.path, 'window-opacity']));
+        this._opacityMonitor = note.monitor_file(Gio.FileMonitorFlags.NONE, null);
+        this._opacityMonitor.connect('changed', () => this._readOpacity());
+        this._opacityCreated = global.display.connect('window-created', (_d, w) => {
+            const actor = w.get_compositor_private();
+            if (actor)                  // its contents exist once the first frame is drawn
+                actor.connect('first-frame', () => this._setOpacity(w));
+        });
+        this._readOpacity();
+    }
+
+    _readOpacity() {
+        this._alpha = new Map();
+        for (const line of readNote(GLib.build_filenamev([this.path, 'window-opacity'])).split('\n')) {
+            const [id, alpha] = line.trim().split(/\s+/);
+            const a = parseInt(alpha);
+            if (id && a >= 1 && a <= 255)
+                this._alpha.set(id.toLowerCase(), a);
+        }
+        for (const actor of global.get_window_actors())
+            this._setOpacity(actor.meta_window);
+    }
+
+    _setOpacity(w) {
+        try {
+            if (!w || w.get_client_type() !== Meta.WindowClientType.WAYLAND)
+                return;
+            const content = w.get_compositor_private()?.get_first_child();
+            if (!content)
+                return;
+            const ids = [w.get_wm_class(), w.get_gtk_application_id(), w.get_sandboxed_app_id?.()]
+                .filter(Boolean).map(i => i.toLowerCase().replace(/\.desktop$/, ''));
+            const alpha = ids.map(i => this._alpha?.get(i)).find(a => a) ?? 255;
+            if (content.opacity !== alpha && (alpha !== 255 || content._awtOpacity))
+                content.opacity = alpha;
+            content._awtOpacity = alpha !== 255;
+        } catch (e) {
+            console.error(`awt-session: ${e}`);
+        }
     }
 
     _setOverlay() {
@@ -125,6 +177,14 @@ export default class AwtSession extends Extension {
         for (const [object, id] of this._signals ?? [])
             object.disconnect(id);
         this._signals = [];
+        if (this._opacityCreated)
+            global.display.disconnect(this._opacityCreated);
+        this._opacityMonitor?.cancel();
+        this._opacityCreated = 0;
+        this._opacityMonitor = null;
+        this._alpha = new Map();
+        for (const actor of global.get_window_actors())
+            this._setOpacity(actor.meta_window);           // back to fully opaque
         if (this._poll)
             GLib.source_remove(this._poll);
         if (this._pending)

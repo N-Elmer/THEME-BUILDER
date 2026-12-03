@@ -219,6 +219,24 @@ class Ubuntu2604Test(unittest.TestCase):
         self.assertIs(A.stamp_shell_version(meta, "49"), meta)
         self.assertIs(A.stamp_shell_version(meta, None), meta)
 
+    def test_vscode_glassit_alpha_goes_to_the_shell(self):
+        """GlassIt only reaches X11 windows: on Wayland the shell applies its alpha"""
+        from unittest import mock
+        from src.model import appcolors as A
+        home = tempfile.mkdtemp()
+        settings = os.path.join(home, "settings.json")
+        with mock.patch.object(A.paths, "HOME", home), mock.patch.object(A, "VSCODE_SETTINGS", settings):
+            self.assertEqual(A.window_opacity_text(), "")                        # no GlassIt
+            os.makedirs(os.path.join(home, ".vscode/extensions/s-nlf-fh.glassit-0.2.6"))
+            self.assertIn("com.microsoft.vscode 220\n", A.window_opacity_text())   # GlassIt's default
+            with open(settings, "w") as fh:
+                fh.write('{\n  // mine\n  "glassit.alpha": 190,\n}')
+            self.assertIn("code 190\n", A.window_opacity_text())
+            with open(settings, "w") as fh:
+                fh.write('{"glassit.alpha": 255}')
+            self.assertEqual(A.window_opacity_text(), "")                        # fully opaque: nothing
+        shutil.rmtree(home)
+
     def test_system_accent_selects_the_yaru_accent(self):
         from unittest import mock
         from src.model.desktops import gnome
