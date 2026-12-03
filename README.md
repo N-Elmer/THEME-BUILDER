@@ -50,6 +50,8 @@ Orbital: the matching desktop, a live switch with apps open, and the Theme Build
 
 <!-- the demo video goes on the next line (uploaded through GitHub's editor so it plays inline) -->
 
+https://github.com/user-attachments/assets/ed48ec5a-63cd-463c-89dc-61a2e72b9a4f
+
 ## Install
 
 One installer for every supported Linux, one file per processor architecture:
