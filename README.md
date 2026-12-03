@@ -45,7 +45,7 @@ The app ships no themes: every theme is built from your own picture.
 
 ## Demo
 
-An 80 second tour, recorded on a fresh Ubuntu 24.04 with two themes built for it, Hyperlane and
+An 76 second tour, recorded on a fresh Ubuntu 24.04 with two themes built for it, Hyperlane and
 Orbital: the matching desktop, a live switch with apps open, and the Theme Builder.
 
 <!-- the demo video goes on the next line (uploaded through GitHub's editor so it plays inline) -->
