@@ -74,11 +74,16 @@ python3 -m venv "$BUILD/pip"
 for py in 3.12 3.13 3.14 3.15; do
     for req in $(grep -v -e '^#' -e '# system' requirements.txt | sed '/^$/d') pybind11; do
         got=""
-        for platform in $WHEEL_PLATFORMS; do
-            if "$BUILD/pip/bin/python" -m pip download -q --disable-pip-version-check --only-binary=:all: --no-deps \
-                    --python-version "$py" --platform "$platform" -d "$BUILD/wheels" "$req" >/dev/null 2>&1; then
-                got=1; break
-            fi
+        for attempt in 1 2 3; do                 # a failed download is usually the network: try again
+            for platform in $WHEEL_PLATFORMS; do
+                if "$BUILD/pip/bin/python" -m pip download -q --disable-pip-version-check --only-binary=:all: \
+                        --no-deps --python-version "$py" --platform "$platform" -d "$BUILD/wheels" "$req" \
+                        >/dev/null 2>&1; then
+                    got=1; break
+                fi
+            done
+            [ -n "$got" ] && break
+            sleep 5
         done
         [ -n "$got" ] || echo "   no $ARCH wheel of $req for Python $py: it is downloaded (and built) on first start there"
     done
