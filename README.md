@@ -50,7 +50,7 @@ Orbital: the matching desktop, a live switch with apps open, and the Theme Build
 
 <!-- the demo video goes on the next line (uploaded through GitHub's editor so it plays inline) -->
 
-https://github.com/user-attachments/assets/096dd002-7d98-4fdb-91c0-abaa8069582f
+https://github.com/user-attachments/assets/8a98f8da-958a-49de-8740-9f48bd49507c
 
 ## Install
 
