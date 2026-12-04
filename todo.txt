@@ -108,3 +108,5 @@ Verification
       logs of 2026-11-26/27).  For 1.0.8: install it, log in again, run animated-wallpaper doctor.
 - [x] Lock and unlock while the wallpaper plays (1.0.5, from the logs).  For 1.0.8: lock, unlock, run
       animated-wallpaper doctor.
+- [ ] 1.0.16 on GNOME 50 (Wayland), after logging in again: the desktop icons (Desktop Icons NG) show
+      above the wallpaper, and every dock tooltip shows above the dock and beside its magnified icon.

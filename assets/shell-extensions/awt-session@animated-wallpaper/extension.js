@@ -1,6 +1,6 @@
 // Animated Wallpaper Session
 //
-// Three small jobs for the Animated Wallpaper app (src/model/appcolors.py installs this extension):
+// Four small jobs for the Animated Wallpaper app (src/model/appcolors.py installs this extension):
 //
 // 1. Live window colours.  GTK4/libadwaita apps take a theme's exact window colours from per-accent
 //    colour files kept by the app.  GLib finds them through the G_RESOURCE_OVERLAYS environment variable,
@@ -20,6 +20,12 @@
 //    alpha goes on the window's contents, as Mutter does for that X11 property, so the shell's own
 //    open and close animations are left alone.  X11 windows keep whatever their app sets.
 //
+// 4. Desktop icons above the wallpaper.  The wallpaper player and the desktop icons (Desktop Icons NG)
+//    are both desktop windows at the bottom of the stack.  The icons' window is transparent, and its
+//    extension lowers it under everything whenever it is raised: under the player too, which hides the
+//    icons.  Whenever the stack changes, any player window that has another desktop window below it is
+//    lowered again (the icons' extension only reacts to its own window being raised, so they never fight).
+//
 // It draws nothing.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -27,6 +33,7 @@ import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const PREFIX = '/org/gnome/Adwaita/styles';
+const PLAYER_TITLE = 'Animated wallpaper';      // the player's desktop windows (src/service/player.py)
 
 function readNote(path) {
     try {
@@ -46,6 +53,31 @@ export default class AwtSession extends Extension {
         if (Meta.is_wayland_compositor?.() ?? true)
             this._watchWindows();
         this._watchOpacity();
+        this._restackId = global.display.connect('restacked', () => this._lowerPlayer());
+        this._lowerPlayer();
+    }
+
+    // ---------------------------------------------------------------- the wallpaper under the desktop icons
+    _lowerPlayer() {
+        if (this._lowering)
+            return;
+        this._lowering = true;
+        try {
+            const windows = global.display.sort_windows_by_stacking(          // bottom to top
+                global.get_window_actors().map(a => a.meta_window).filter(Boolean));
+            let other = false;                  // a desktop window that is not the player lies below
+            for (const w of windows) {
+                if (w.get_window_type() !== Meta.WindowType.DESKTOP)
+                    continue;
+                if (w.get_title() !== PLAYER_TITLE)
+                    other = true;
+                else if (other)
+                    w.lower();
+            }
+        } catch (e) {
+            console.error(`awt-session: ${e}`);
+        }
+        this._lowering = false;
     }
 
     // ---------------------------------------------------------------- see-through windows (Wayland)
@@ -177,6 +209,9 @@ export default class AwtSession extends Extension {
         for (const [object, id] of this._signals ?? [])
             object.disconnect(id);
         this._signals = [];
+        if (this._restackId)
+            global.display.disconnect(this._restackId);
+        this._restackId = 0;
         if (this._opacityCreated)
             global.display.disconnect(this._opacityCreated);
         this._opacityMonitor?.cancel();

@@ -72,22 +72,23 @@ export default class DockMagnify extends Extension {
         for (const dock of docks) {
             if (!this._docks.has(dock) && dock.dash)
                 this._attach(dock);
-            this._raiseShowAppsLabel(dock);
+            if (dock.dash)
+                this._items(dock.dash).forEach(it => this._raiseLabel(dock, it.label));
         }
     }
 
-    // Every dock tooltip lives in the same layer as the dock itself, stacked in creation order. The app
-    // icons' labels are made after the dock and sit above it; the Show Apps label is made while the dock
-    // is being built and sits below it, which only shows once a magnified Show Apps tile reaches over
-    // its own label. Keep that label just above the dock (checked on every scan: the dock rebuilds it).
-    _raiseShowAppsLabel(dock) {
+    // Every dock tooltip lives in the same layer as the dock itself (the shell's top layer), stacked in
+    // creation order. The Show Apps label is made while the dock is being built, and the dock takes the
+    // top of the layer again whenever it is re-added to it (Ubuntu Dock does that when some of its
+    // settings change, as a theme switch does): then the tooltips are drawn under the dock and the
+    // magnified icons. Keep every label just above the dock (each scan, and while one is shown).
+    _raiseLabel(dock, label) {
         try {
-            const label = dock.dash?._showAppsIcon?.label;
             const layer = dock.get_parent();
             if (label && layer && label.get_parent() === layer)
                 layer.set_child_above_sibling(label, dock);
         } catch (e) {
-            console.error('dock-magnify: cannot raise the Show Apps label', e);
+            console.error('dock-magnify: cannot raise a dock label', e);
         }
     }
 
@@ -288,6 +289,16 @@ export default class DockMagnify extends Extension {
                 a.translation_x = shift;
                 a.translation_y = centre;
             }
+            // the tooltip is placed for the icon at its normal size, so it would sit on the widened bar:
+            // move it past the bar's grown edge, level with the icon's new place
+            const label = g.it.label;
+            if (label?.visible) {
+                this._raiseLabel(dock, label);
+                const out = barCross * (barScale - 1) * (dash._position === St.Side.RIGHT ||
+                    dash._position === St.Side.BOTTOM ? -1 : 1);
+                label.translation_x = vertical ? out : shift;
+                label.translation_y = vertical ? shift : out;
+            }
         }
     }
 
@@ -310,6 +321,10 @@ export default class DockMagnify extends Extension {
         if (!dash || !dash._box)
             return;
         for (const it of this._items(dash)) {
+            if (it.label) {
+                it.label.translation_x = 0;
+                it.label.translation_y = 0;
+            }
             const a = this._act(it);
             if (ms > 0) {
                 a.ease({scale_x: 1, scale_y: 1, translation_x: 0, translation_y: 0,
