@@ -25,6 +25,8 @@
 //    extension lowers it under everything whenever it is raised: under the player too, which hides the
 //    icons.  Whenever the stack changes, any player window that has another desktop window below it is
 //    lowered again (the icons' extension only reacts to its own window being raised, so they never fight).
+//    Both must be in the same layer of the stack: the player does not ask to be "kept below", which
+//    would put it in the layer above the icons.
 //    The bottom of the stack is written to <runtime-dir>/desktop-stack (bottom first:  type layer title)
 //    for animated-wallpaper doctor.
 //
@@ -36,6 +38,13 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const PREFIX = '/org/gnome/Adwaita/styles';
 const PLAYER_TITLE = 'Animated wallpaper';      // the player's desktop windows (src/service/player.py)
+
+// every window, the desktop icons' included: Desktop Icons NG replaces global.get_window_actors() with
+// one that leaves its own window out
+function allWindows() {
+    return global.display.list_all_windows?.() ??
+        global.window_group.get_children().map(a => a.meta_window).filter(Boolean);
+}
 
 function readNote(path) {
     try {
@@ -65,8 +74,7 @@ export default class AwtSession extends Extension {
             return;
         this._lowering = true;
         try {
-            const windows = global.display.sort_windows_by_stacking(          // bottom to top
-                global.get_window_actors().map(a => a.meta_window).filter(Boolean));
+            const windows = global.display.sort_windows_by_stacking(allWindows());   // bottom to top
             let other = false;                  // a desktop window that is not the player lies below
             for (const w of windows) {
                 if (w.get_window_type() !== Meta.WindowType.DESKTOP)
@@ -86,8 +94,7 @@ export default class AwtSession extends Extension {
     }
 
     _writeStack() {
-        const windows = global.display.sort_windows_by_stacking(
-            global.get_window_actors().map(a => a.meta_window).filter(Boolean));
+        const windows = global.display.sort_windows_by_stacking(allWindows());
         const lines = windows.slice(0, 8).map(w => {        // the bottom few: the desktop windows
             const type = Object.keys(Meta.WindowType).find(k => Meta.WindowType[k] === w.get_window_type());
             return `${type ?? w.get_window_type()} ${w.get_layer?.() ?? '?'} ${w.get_title() ?? ''}`;

@@ -114,7 +114,9 @@ Verification
       stopping, less than a minute after log-in), which turned off the theme's top bar, the dock
       magnifier and the desktop-icons fix.  1.1.0: Settings > Desktop look > "Keep GNOME extensions on"
       (on by default) switches them back on at every log-in; animated-wallpaper doctor reports them off.
-- [ ] Desktop icons still under the wallpaper with 1.0.17 although awt-session runs.  1.1.0 writes the
-      bottom of the window stack to <runtime>/desktop-stack and doctor reports it: read it after a log-in.
+- [~] Desktop icons under the wallpaper (found with 1.1.0's desktop-stack report): Desktop Icons NG
+      hides its window from global.get_window_actors(), so awt-session never saw it; and the player's
+      "keep below" put it in the stack's bottom layer, above the icons' desktop layer.  1.1.1 fixes
+      both; to confirm after a log-in:  animated-wallpaper doctor  says "desktop icons above the wallpaper".
 - [ ] GNOME Shell 50 on this laptop takes longer to stop than systemd waits at every log-out (it hangs
       after "Connection to xwayland lost").  Not traced to this app; watch whether it persists.

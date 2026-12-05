@@ -156,7 +156,8 @@ class Screen:
             self.win.set_accept_focus(False)
             self.win.set_skip_taskbar_hint(True)
             self.win.set_skip_pager_hint(True)
-            self.win.set_keep_below(True)
+            # no "keep below": that puts a desktop window in the stack's bottom layer, above the desktop
+            # layer where the desktop icons' window is (GNOME 50), and the wallpaper would hide the icons
             self.win.stick()
             self.win.move(g.x, g.y)
             self.win.set_default_size(g.width, g.height)
