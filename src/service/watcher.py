@@ -493,6 +493,11 @@ class Watcher:
         from src.model.desktop import DESKTOP
         hosted = DESKTOP.player_hosted()
         self.retire_other()
+        if DESKTOP.name == "gnome":
+            from src.model import appcolors
+            healed = appcolors.heal_extensions()     # before anything that needs an extension
+            if healed:
+                self.log(healed)
         if wayland() and DESKTOP.name == "gnome":
             from src.model import appcolors
             appcolors.install_extension()             # it reports the windows X11 cannot see

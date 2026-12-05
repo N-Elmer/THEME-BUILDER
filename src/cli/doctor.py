@@ -92,11 +92,14 @@ def main(args: list[str]) -> int:
 
     # the session itself
     kind = os.environ.get("XDG_SESSION_TYPE", "")
-    if kind == "x11":
-        ok("X11 session")
+    if kind in ("x11", "wayland"):
+        ok(f"{'X11' if kind == 'x11' else 'Wayland'} session")
     else:
-        warn(f"this is a {kind or 'unknown'} session: the wallpaper player and pause watcher need X11 "
-             "(choose 'Ubuntu on Xorg' on the login screen)")
+        warn(f"this is a {kind or 'unknown'} session: the app needs an X11 or Wayland desktop session")
+    if DESKTOP.name == "gnome" and appcolors.extensions_off():
+        warn("GNOME has switched off all extensions (in the Extensions app, or by itself after the shell was "
+             "stopped too slowly), so the theme's top bar, dock magnification and the desktop icons above the "
+             "wallpaper are off: turn them on in the Extensions app, or log in again (the app does it once)")
 
     # what starts at login
     if LOGIN.enabled():
