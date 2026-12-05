@@ -350,7 +350,7 @@ class GnomeDesktop(Desktop):
     """The GNOME desktop of the user running the app."""
 
     name, label = "gnome", "GNOME"
-    features = frozenset({"live-colours", "dock-magnify"})
+    features = frozenset({"live-colours", "dock-magnify", "extensions"})
 
     def apply(self, rec, refresh=False):
         """refresh: the theme's files were just replaced on disk under the same names"""

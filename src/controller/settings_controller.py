@@ -6,6 +6,7 @@ import re
 
 from src import paths
 from src.controller.tasks import later, run_async
+from src.model import appcolors
 from src.model.desktop import DESKTOP
 from src.model.player import PLAYER
 from src.model.session import DOCK, DOCK_EXTENSION, LOGIN
@@ -40,6 +41,7 @@ class SettingsController:
         self.view.show_scene(WALLPAPER.current())
         self.view.show_link(bool(SETTINGS.get("link_theme")))
         self.view.show_auto_icons(bool(SETTINGS.get("auto_icons")))
+        self.view.show_keep_extensions(bool(SETTINGS.get("keep_extensions")))
         st = PLAYER.status()
         self.view.show_playback(st[0] if st else None)
         self.view.show_watcher(bool(watcher_service.running_pid()))
@@ -151,6 +153,14 @@ class SettingsController:
         SETTINGS.save(auto_icons=on)
         self.window.toast("Apps installed later get theme icons automatically" if on
                           else "Icons for new apps: only with Update now")
+
+    def set_keep_extensions(self, on: bool) -> None:
+        SETTINGS.save(keep_extensions=on)
+        if on and appcolors.keep_extensions_on():          # off right now: on at once, not only at log-in
+            self.window.toast("GNOME extensions switched back on")
+        else:
+            self.window.toast("GNOME extensions are kept on at log-in" if on
+                              else "GNOME extensions are left as they are")
 
     def update_icons(self) -> None:
         """draw the icons of apps installed since the themes were built (pack update-icons)"""

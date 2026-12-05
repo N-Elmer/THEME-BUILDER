@@ -99,7 +99,14 @@ def main(args: list[str]) -> int:
     if DESKTOP.name == "gnome" and appcolors.extensions_off():
         warn("GNOME has switched off all extensions (in the Extensions app, or by itself after the shell was "
              "stopped too slowly), so the theme's top bar, dock magnification and the desktop icons above the "
-             "wallpaper are off: turn them on in the Extensions app, or log in again (the app does it once)")
+             "wallpaper are off: turn them on in the Extensions app (with Settings, Keep GNOME extensions on, "
+             "the app does it at log-in)")
+    above = appcolors.icons_above_wallpaper() if DESKTOP.name == "gnome" else None
+    if above:
+        ok("desktop icons above the wallpaper")
+    elif above is False:
+        warn("the desktop icons are under the wallpaper; the window stack, bottom first: "
+             + "; ".join(read_text(appcolors.DESKTOP_STACK).splitlines()))
 
     # what starts at login
     if LOGIN.enabled():

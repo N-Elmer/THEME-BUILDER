@@ -9,7 +9,8 @@ from src.files import read_json
 from src import paths
 
 DEFAULTS = {"link_theme": True,       # switching the wallpaper also applies its desktop theme
-            "auto_icons": True}       # apps installed later get icons from every theme (service/watcher.py)
+            "auto_icons": True,       # apps installed later get icons from every theme (service/watcher.py)
+            "keep_extensions": True}  # GNOME: extensions switched back on at log-in (model/appcolors.py)
 
 
 class Settings:

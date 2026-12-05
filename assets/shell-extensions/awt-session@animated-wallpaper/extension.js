@@ -25,6 +25,8 @@
 //    extension lowers it under everything whenever it is raised: under the player too, which hides the
 //    icons.  Whenever the stack changes, any player window that has another desktop window below it is
 //    lowered again (the icons' extension only reacts to its own window being raised, so they never fight).
+//    The bottom of the stack is written to <runtime-dir>/desktop-stack (bottom first:  type layer title)
+//    for animated-wallpaper doctor.
 //
 // It draws nothing.
 import GLib from 'gi://GLib';
@@ -69,15 +71,33 @@ export default class AwtSession extends Extension {
             for (const w of windows) {
                 if (w.get_window_type() !== Meta.WindowType.DESKTOP)
                     continue;
-                if (w.get_title() !== PLAYER_TITLE)
+                if (w.get_title() !== PLAYER_TITLE) {
                     other = true;
-                else if (other)
+                } else if (other) {
+                    console.log('awt-session: the wallpaper was above the desktop icons: lowered it');
                     w.lower();
+                }
             }
+            this._writeStack();
         } catch (e) {
             console.error(`awt-session: ${e}`);
         }
         this._lowering = false;
+    }
+
+    _writeStack() {
+        const windows = global.display.sort_windows_by_stacking(
+            global.get_window_actors().map(a => a.meta_window).filter(Boolean));
+        const lines = windows.slice(0, 8).map(w => {        // the bottom few: the desktop windows
+            const type = Object.keys(Meta.WindowType).find(k => Meta.WindowType[k] === w.get_window_type());
+            return `${type ?? w.get_window_type()} ${w.get_layer?.() ?? '?'} ${w.get_title() ?? ''}`;
+        });
+        const text = lines.join('\n') + '\n';
+        if (text === this._lastStack)
+            return;
+        this._lastStack = text;
+        GLib.mkdir_with_parents(this._runtime, 0o700);
+        GLib.file_set_contents(GLib.build_filenamev([this._runtime, 'desktop-stack']), text);
     }
 
     // ---------------------------------------------------------------- see-through windows (Wayland)

@@ -495,7 +495,7 @@ class Watcher:
         self.retire_other()
         if DESKTOP.name == "gnome":
             from src.model import appcolors
-            healed = appcolors.heal_extensions()     # before anything that needs an extension
+            healed = appcolors.keep_extensions_on()  # before anything that needs an extension
             if healed:
                 self.log(healed)
         if wayland() and DESKTOP.name == "gnome":

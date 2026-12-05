@@ -34,6 +34,7 @@ import subprocess
 
 from src.files import read_bytes, read_text
 from src import paths
+from src.model.settings import SETTINGS
 from src.model.theme import GTK4_NAMES, LIBRARY, Theme
 
 MARK = "/* animated-wallpaper theme:"
@@ -199,47 +200,39 @@ def extension_problem(uuid):
     return next((s for s in ("ERROR", "OUT OF DATE") if f"State: {s}" in out), None)
 
 
-GUARD_UNIT = "org.gnome.Shell-disable-extensions.service"
-GUARD_MARK = os.path.join(paths.STATE, "extensions-guard")
-
-
-def guard_tripped() -> float | None:
-    """When GNOME last switched every user extension off by itself, from the journal (None: not in the
-    last week).  Its crash guard does that when the shell dies in its first minute after log-in; at
-    log-out GNOME Shell 50 can take longer to stop than systemd waits, and the kill counts as a crash."""
-    try:
-        r = subprocess.run(["journalctl", "--user", "-u", GUARD_UNIT, "-o", "short-unix", "--no-pager", "-q",
-                            "--since", "-7d"], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    times = [float(line.split()[0]) for line in r.stdout.splitlines() if " Started " in line]
-    return times[-1] if times else None
-
-
 def extensions_off() -> bool:
+    """GNOME's switch for every user extension at once (the Extensions app's main switch)"""
     return subprocess.run(["gsettings", "get", "org.gnome.shell", "disable-user-extensions"],
                           capture_output=True, text=True).stdout.strip() == "true"
 
 
-def heal_extensions() -> str | None:
-    """The theme's top bar, the dock magnifier and the desktop-icons fix are extensions.  When GNOME's
-    crash guard switched them all off, switch them back on: once per guard event, so turning them off
-    yourself (Extensions app) is left alone.  Returns what was done, for the log."""
-    if not extensions_off():
-        return None
-    when = guard_tripped()
-    try:
-        handled = float(read_text(GUARD_MARK).strip())
-    except (OSError, ValueError):
-        handled = 0.0
-    if not when or when <= handled:
+def keep_extensions_on() -> str | None:
+    """The theme's top bar (User Themes), the dock magnifier and the desktop icons above the wallpaper
+    are extensions.  GNOME switches them all off by itself when the shell dies in its first minute
+    after log-in (its crash guard), and GNOME Shell 50 can take longer to stop at log-out than systemd
+    waits, which counts as dying.  With the setting "keep_extensions" on (the default), switch them
+    back on.  Returns what was done, for the log."""
+    if not SETTINGS.get("keep_extensions") or not extensions_off():
         return None
     subprocess.run(["gsettings", "set", "org.gnome.shell", "disable-user-extensions", "false"], capture_output=True)
-    os.makedirs(paths.STATE, exist_ok=True)
-    with open(GUARD_MARK, "w") as fh:
-        fh.write(f"{when}\n")
-    return ("GNOME had switched the extensions off after the shell was stopped too slowly "
-            "(its crash guard): switched them back on")
+    return "GNOME extensions were switched off: switched them back on (Settings: Keep GNOME extensions on)"
+
+
+DESKTOP_STACK = os.path.join(paths.RUNTIME, "desktop-stack")     # written by the awt-session extension
+
+
+def icons_above_wallpaper() -> bool | None:
+    """From the extension's report: True when the desktop icons' window lies above every wallpaper
+    window, False when one lies below a wallpaper window, None when there is no report or no icons"""
+    try:
+        titles = [line.split(" ", 2)[2] if line.count(" ") >= 2 else "" for line in read_text(DESKTOP_STACK).splitlines()]
+    except OSError:
+        return None
+    icons = [i for i, t in enumerate(titles) if t.startswith("Desktop Icons")]
+    player = [i for i, t in enumerate(titles) if t == "Animated wallpaper"]
+    if not icons or not player:
+        return None
+    return min(icons) > max(player)
 
 
 def extension_state():

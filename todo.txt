@@ -112,7 +112,9 @@ Verification
       icons (Desktop Icons NG) above the wallpaper still to confirm now that the extensions run again.
 - [x] 1.0.18: GNOME's crash guard had switched every user extension off (the shell was killed while
       stopping, less than a minute after log-in), which turned off the theme's top bar, the dock
-      magnifier and the desktop-icons fix.  The pause watcher now switches them back on once per such
-      event; animated-wallpaper doctor reports extensions that are off.
+      magnifier and the desktop-icons fix.  1.1.0: Settings > Desktop look > "Keep GNOME extensions on"
+      (on by default) switches them back on at every log-in; animated-wallpaper doctor reports them off.
+- [ ] Desktop icons still under the wallpaper with 1.0.17 although awt-session runs.  1.1.0 writes the
+      bottom of the window stack to <runtime>/desktop-stack and doctor reports it: read it after a log-in.
 - [ ] GNOME Shell 50 on this laptop takes longer to stop than systemd waits at every log-out (it hangs
       after "Connection to xwayland lost").  Not traced to this app; watch whether it persists.

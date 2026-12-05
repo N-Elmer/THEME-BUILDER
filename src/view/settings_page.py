@@ -63,6 +63,12 @@ class SettingsPage(Adw.PreferencesPage):
             "Open app windows change colours with the theme, without being closed and reopened",
             self.live_label, self.live_button)
 
+        self.keep_extensions = switch_row(
+            "Keep GNOME extensions on",
+            "The top bar theme, dock magnification and desktop icons need them. GNOME can switch them all off "
+            "by itself; this turns them back on at log-in", on.set_keep_extensions)
+        g.add(self.keep_extensions)
+
         self.desktop_group = g
         g = self.dock_group = group(self, "Dock")
         self.dock = switch_row("Magnify icons on hover",
@@ -92,6 +98,7 @@ class SettingsPage(Adw.PreferencesPage):
     def show_features(self, features, desktop: str) -> None:
         """only what this desktop can do: GNOME has the live-colour switch and the dock magnifier"""
         self.live_row.set_visible("live-colours" in features)
+        self.keep_extensions.set_visible("extensions" in features)
         self.dock_group.set_visible("dock-magnify" in features)
         self.desktop_group.set_description(f"{desktop}: top bar or panel, menus, window colours, terminal and icons")
     def show_themes(self, themes: list[dict]) -> None:
@@ -122,6 +129,9 @@ class SettingsPage(Adw.PreferencesPage):
         self.theme.show_value(theme_id)
         self.icons.show_value(icons_id)
         self.theme_status.set_label(text)
+
+    def show_keep_extensions(self, on: bool) -> None:
+        quiet_switch(self.keep_extensions, on)
 
     def show_auto_icons(self, on: bool) -> None:
         quiet_switch(self.auto_icons, on)

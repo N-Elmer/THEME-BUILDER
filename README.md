@@ -30,7 +30,9 @@ the installer is tested in containers of every supported family. What is still o
   them pause while the screen is locked, and after three idle minutes on battery.
 - **Applies a matching desktop theme** with each wallpaper, and restores your original settings on
   request. On GNOME the dock's icons swell as the pointer passes over them (Settings, Dock
-  magnification).
+  magnification), and the theme's extensions are switched back on at log-in if GNOME turned them
+  off by itself (Settings, Keep GNOME extensions on). Apps installed later get icons in the
+  theme's style (Settings, Icons for new apps).
 - **Keeps see-through apps see-through on Wayland.** GlassIt (the VS Code extension) can only fade X11
   windows; in a GNOME Wayland session the app's shell extension applies GlassIt's `glassit.alpha` to
   VS Code's window instead, and follows changes to it within half a minute.
