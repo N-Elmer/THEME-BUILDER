@@ -22,29 +22,23 @@
 //
 // 4. Desktop icons above the wallpaper.  The wallpaper player and the desktop icons (Desktop Icons NG)
 //    are both desktop windows at the bottom of the stack.  The icons' window is transparent, and its
-//    extension lowers it under everything whenever it is raised: under the player too, which hides the
-//    icons.  Whenever the stack changes, any player window that has another desktop window below it is
-//    lowered again (the icons' extension only reacts to its own window being raised, so they never fight).
-//    Both must be in the same layer of the stack: the player does not ask to be "kept below", which
-//    would put it in the layer above the icons.
-//    The bottom of the stack is written to <runtime-dir>/desktop-stack (bottom first:  type layer title)
-//    for animated-wallpaper doctor.
+//    extension lowers it under everything whenever it is raised (hovering an icon does that): under the
+//    player too.  Changing the window stack back takes effect a frame later, so the icons blinked.  So
+//    the stack is left alone: whenever GNOME has put the windows on screen in stack order ('restacked',
+//    before the frame is drawn), the player's windows are drawn right above the desktop background,
+//    under every other window.  The player is click-through, so where it is in the stack does not
+//    matter for the pointer.  What is drawn, bottom first, goes to <runtime-dir>/desktop-stack
+//    (type layer title) for animated-wallpaper doctor.
 //
 // It draws nothing.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Meta from 'gi://Meta';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const PREFIX = '/org/gnome/Adwaita/styles';
 const PLAYER_TITLE = 'Animated wallpaper';      // the player's desktop windows (src/service/player.py)
-
-// every window, the desktop icons' included: Desktop Icons NG replaces global.get_window_actors() with
-// one that leaves its own window out
-function allWindows() {
-    return global.display.list_all_windows?.() ??
-        global.window_group.get_children().map(a => a.meta_window).filter(Boolean);
-}
 
 function readNote(path) {
     try {
@@ -64,50 +58,38 @@ export default class AwtSession extends Extension {
         if (Meta.is_wayland_compositor?.() ?? true)
             this._watchWindows();
         this._watchOpacity();
-        this._restackId = global.display.connect('restacked', () => this._lowerPlayer());
-        this._lowerPlayer();
+        this._restackId = global.display.connect('restacked', () => this._placePlayer());
+        this._placePlayer();
     }
 
     // ---------------------------------------------------------------- the wallpaper under the desktop icons
-    _lowerPlayer() {
-        if (this._lowering)
-            return;
-        this._lowering = true;
+    _placePlayer() {
         try {
-            const windows = global.display.sort_windows_by_stacking(allWindows());   // bottom to top
-            let other = false;                  // a desktop window that is not the player lies below
-            for (const w of windows) {
-                if (w.get_window_type() !== Meta.WindowType.DESKTOP)
+            const group = global.window_group;
+            let below = Main.layoutManager._backgroundGroup;
+            if (below?.get_parent() !== group)
+                below = null;                   // (no background in the group: the very bottom)
+            for (const actor of group.get_children()) {
+                const w = actor.meta_window;
+                if (w?.get_window_type() !== Meta.WindowType.DESKTOP || w.get_title() !== PLAYER_TITLE)
                     continue;
-                if (w.get_title() !== PLAYER_TITLE) {
-                    other = true;
-                    this._followRaises(w);
-                } else if (other) {
-                    w.lower();
+                if (actor.get_previous_sibling() !== below) {   // (only when out of place)
+                    if (below)
+                        group.set_child_above_sibling(actor, below);
+                    else
+                        group.set_child_below_sibling(actor, null);
                 }
+                below = actor;
             }
             this._writeStack();
         } catch (e) {
             console.error(`awt-session: ${e}`);
         }
-        this._lowering = false;
-    }
-
-    // The icons' extension lowers its window from its own handler of the window's 'raised' signal.  Put
-    // the wallpaper back under it from a handler that runs right after that one, in the same moment,
-    // before GNOME draws or moves the pointer focus: waiting for 'restacked' let the wallpaper cover
-    // the icons for a moment each time (hovering an icon raises its window, so it flickered).
-    _followRaises(w) {
-        this._raiseHooks ??= new Map();
-        if (this._raiseHooks.has(w))
-            return;
-        this._raiseHooks.set(w, w.connect_after('raised', () => this._lowerPlayer()));
-        w.connect('unmanaged', () => this._raiseHooks?.delete(w));
     }
 
     _writeStack() {
-        const windows = global.display.sort_windows_by_stacking(allWindows());
-        const lines = windows.slice(0, 8).map(w => {        // the bottom few: the desktop windows
+        const windows = global.window_group.get_children().map(a => a.meta_window).filter(Boolean);
+        const lines = windows.slice(0, 8).map(w => {        // drawn first: the desktop windows
             const type = Object.keys(Meta.WindowType).find(k => Meta.WindowType[k] === w.get_window_type());
             return `${type ?? w.get_window_type()} ${w.get_layer?.() ?? '?'} ${w.get_title() ?? ''}`;
         });
@@ -251,9 +233,6 @@ export default class AwtSession extends Extension {
         if (this._restackId)
             global.display.disconnect(this._restackId);
         this._restackId = 0;
-        for (const [w, id] of this._raiseHooks ?? [])
-            w.disconnect(id);
-        this._raiseHooks = null;
         if (this._opacityCreated)
             global.display.disconnect(this._opacityCreated);
         this._opacityMonitor?.cancel();
