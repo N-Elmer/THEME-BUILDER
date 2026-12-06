@@ -37,6 +37,10 @@ Availability and portability (decided 2026-11-27)
 - [x] Other desktops: KDE Plasma and XFCE, full themes (colours, panel, window frames, terminal,
       icons, wallpaper), derived from every pack.  Tested in Debian 13 containers (scripts/containers).
       On XFCE the desktop icons are hidden while the wallpaper plays (xfdesktop's window is opaque).
+- [ ] Investigate: desktop icons on XFCE while the wallpaper plays.  xfdesktop draws the icons on its
+      own opaque window, so the video has to cover them (on GNOME the icons' window is transparent and
+      1.1.4 keeps the wallpaper under it).  Ideas: have xfdesktop draw the video frames as its
+      background, draw the icons in the player, or run another desktop-icons program over the wallpaper.
 - [x] Other distributions: Debian, Fedora, Arch (see above).
 
 Icons
