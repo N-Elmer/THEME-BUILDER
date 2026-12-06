@@ -118,5 +118,7 @@ Verification
       hides its window from global.get_window_actors(), so awt-session never saw it; and the player's
       "keep below" put it in the stack's bottom layer, above the icons' desktop layer.  1.1.1 fixes
       both; to confirm after a log-in:  animated-wallpaper doctor  says "desktop icons above the wallpaper".
+      1.1.2: an update by the installer restarts the watcher and player, which puts the new extensions in
+      place at once (before, they only loaded at the second log-in after an update).
 - [ ] GNOME Shell 50 on this laptop takes longer to stop than systemd waits at every log-out (it hangs
       after "Connection to xwayland lost").  Not traced to this app; watch whether it persists.

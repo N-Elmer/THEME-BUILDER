@@ -364,8 +364,18 @@ if [ -d "$WORK/wheels" ]; then
 fi
 INSTALLED=$(/usr/bin/animated-wallpaper version 2>/dev/null)
 [ "$INSTALLED" = "$VERSION" ] || stop "the package manager finished, but the app does not answer"
+# An update while the wallpaper runs: the pause watcher and the player still run the old version.
+# Restart them; the new watcher also puts the new shell extensions in place at once, so that GNOME
+# Shell loads them at the next log-in (at log-in itself the watcher starts after the shell has loaded).
+RESTARTED=""
+if [ "$(id -un)" = "$USER_NAME" ] && [ -n "$WAYLAND_DISPLAY$DISPLAY" ] && \
+        pgrep -u "$USER_NAME" -f "animated-wallpaper/app.py watcher-service" >/dev/null 2>&1; then
+    /usr/bin/animated-wallpaper watcher restart >/dev/null 2>&1 && \
+        /usr/bin/animated-wallpaper decoder restart >/dev/null 2>&1 && RESTARTED=1
+fi
 say ""
 say "${G}Animated Wallpaper $VERSION is installed${N} for $TARGET on $OS_NAME."
+[ -z "$RESTARTED" ] || say "The wallpaper restarted with the new version.  Log out and in once to load its desktop extensions."
 say "Open it from your applications.  It finishes setting up on first start (offline, under a minute),"
 say "then build your first theme in the Theme Builder.  After logging in again, run:  animated-wallpaper doctor"
 exit 0
