@@ -165,6 +165,15 @@ class Screen:
         self.win.show_all()
         if not windowed:
             self.win.get_window().lower()
+            # click-through: the pointer goes to whatever is under the wallpaper.  The desktop icons' window
+            # (GNOME's Desktop Icons NG) moves itself to the bottom whenever it is raised, under the
+            # wallpaper for a moment; without this the pointer would leave the icons then, and hovering
+            # an icon would flicker between its highlight and its tooltip
+            try:
+                import cairo
+                self.win.input_shape_combine_region(cairo.Region())
+            except (ImportError, TypeError):
+                pass
         self.xid = self.area.get_window().get_xid()
 
     @property

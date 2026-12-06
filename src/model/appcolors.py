@@ -351,11 +351,15 @@ def install_extension(overlay: bool = False) -> None:
     try:
         sync_extension(EXT_SRC, EXT_DST)
         sync_window_opacity()
-        if overlay:
-            with open(os.path.join(EXT_DST, "overlay-dir"), "w") as fh:      # the extension reads the folder here
-                fh.write(paths.OVERLAY_DIR + "\n")
-        with open(os.path.join(EXT_DST, "runtime-dir"), "w") as fh:          # where it reports windows
-            fh.write(paths.RUNTIME + "\n")
+        # The notes point the one extension of the session at the installed copy's folders.  A second
+        # instance (the dev checkout, the tests) must not move them: the extension reads them at log-in,
+        # and the installed watcher would lose its window reports until the next one.
+        if not paths.INSTANCE:
+            if overlay:
+                with open(os.path.join(EXT_DST, "overlay-dir"), "w") as fh:  # the extension reads the folder here
+                    fh.write(paths.OVERLAY_DIR + "\n")
+            with open(os.path.join(EXT_DST, "runtime-dir"), "w") as fh:      # where it reports windows
+                fh.write(paths.RUNTIME + "\n")
     except OSError:
         return
     enabled = subprocess.run(["gsettings", "get", "org.gnome.shell", "enabled-extensions"],

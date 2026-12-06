@@ -12,7 +12,7 @@ URL:            https://github.com/N-Elmer/THEME-BUILDER
 Source0:        root.tar
 BuildArch:      @ARCH@
 
-Requires:       glibc >= 2.39, python3 >= 3.12, python3-gobject, python3-pillow, python3-numpy, python3-scipy
+Requires:       glibc >= 2.39, python3 >= 3.12, python3-gobject, python3-cairo, python3-pillow, python3-numpy, python3-scipy
 Requires:       gtk3, gtk4, libadwaita >= 1.4
 Requires:       gstreamer1-plugins-base, gstreamer1-plugins-good, gstreamer1-plugins-bad-free
 Requires:       ffmpeg-free, glib2, xprop, xrandr, xdg-utils, gtk-update-icon-cache

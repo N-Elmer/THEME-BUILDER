@@ -81,8 +81,8 @@ export default class AwtSession extends Extension {
                     continue;
                 if (w.get_title() !== PLAYER_TITLE) {
                     other = true;
+                    this._followRaises(w);
                 } else if (other) {
-                    console.log('awt-session: the wallpaper was above the desktop icons: lowered it');
                     w.lower();
                 }
             }
@@ -91,6 +91,18 @@ export default class AwtSession extends Extension {
             console.error(`awt-session: ${e}`);
         }
         this._lowering = false;
+    }
+
+    // The icons' extension lowers its window from its own handler of the window's 'raised' signal.  Put
+    // the wallpaper back under it from a handler that runs right after that one, in the same moment,
+    // before GNOME draws or moves the pointer focus: waiting for 'restacked' let the wallpaper cover
+    // the icons for a moment each time (hovering an icon raises its window, so it flickered).
+    _followRaises(w) {
+        this._raiseHooks ??= new Map();
+        if (this._raiseHooks.has(w))
+            return;
+        this._raiseHooks.set(w, w.connect_after('raised', () => this._lowerPlayer()));
+        w.connect('unmanaged', () => this._raiseHooks?.delete(w));
     }
 
     _writeStack() {
@@ -239,6 +251,9 @@ export default class AwtSession extends Extension {
         if (this._restackId)
             global.display.disconnect(this._restackId);
         this._restackId = 0;
+        for (const [w, id] of this._raiseHooks ?? [])
+            w.disconnect(id);
+        this._raiseHooks = null;
         if (this._opacityCreated)
             global.display.disconnect(this._opacityCreated);
         this._opacityMonitor?.cancel();

@@ -7,7 +7,7 @@ pkgdesc="Animated wallpapers with matching desktop themes, and a builder for new
 arch=('@ARCH@')
 url="https://github.com/N-Elmer/THEME-BUILDER"
 license=('MIT')
-depends=('glibc>=2.39' 'python>=3.12' 'python-gobject' 'python-pillow' 'python-numpy' 'python-scipy'
+depends=('glibc>=2.39' 'python>=3.12' 'python-gobject' 'python-cairo' 'python-pillow' 'python-numpy' 'python-scipy'
          'gtk3' 'gtk4' 'libadwaita>=1.4'
          'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'ffmpeg'
          'glib2' 'xorg-xprop' 'xorg-xrandr' 'xdg-utils' 'gtk-update-icon-cache')
